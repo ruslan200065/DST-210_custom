@@ -1,6 +1,10 @@
 # Python 3.11 x64
 python -m pip install -r requirements.txt
 if ($LASTEXITCODE) {exit 1}
+g++ -std=c++17 -O2 -Wall -static-libgcc -static-libstdc++ -shared decode19.cpp -o rx19.dll
+if ($LASTEXITCODE) {exit 1}
+python test19.py
+if ($LASTEXITCODE) {exit 1}
 python test_studio.py
 if ($LASTEXITCODE) {exit 1}
 python test11.py
@@ -9,4 +13,4 @@ python test12.py
 if ($LASTEXITCODE) {exit 1}
 python test_ctl.py
 if ($LASTEXITCODE) {exit 1}
-python -m PyInstaller --noconfirm --windowed --onefile --name RusXrayStudio12 --exclude-module scipy --exclude-module matplotlib --exclude-module pandas --exclude-module IPython --exclude-module PyQt5 --exclude-module OpenGL --exclude-module numba studio.py
+python -m PyInstaller --noconfirm --windowed --onefile --name RusXrayStudio13 --add-binary "rx19.dll;." --exclude-module scipy --exclude-module matplotlib --exclude-module pandas --exclude-module IPython --exclude-module PyQt5 --exclude-module OpenGL --exclude-module numba studio.py

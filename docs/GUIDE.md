@@ -4,16 +4,16 @@
 
 ## 1. Check the target
 
-RusXray 1.8 beta 1 is for the **FNIRSI DST-210 with 1 MB flash**. The update combines the V0.2.0 factory application and RusXray. The USB controls and firmware have been tested with software fixtures only. Keep the original FNIRSI update available for rollback. If the hardware or flash capacity is uncertain, do not flash the update.
+RusXray 1.9 beta 1 is for the **FNIRSI DST-210 with 1 MB flash**. The update combines the V0.2.0 factory application and RusXray. The USB controls and firmware have been tested with software fixtures only. Keep the original FNIRSI update available for rollback. If the hardware or flash capacity is uncertain, do not flash the update.
 
 > [!WARNING]
 > Disconnect probes and external circuits before updating. For USB use, start with an isolated, battery-powered low-voltage circuit. Verify that the PC, generator and circuit can share a ground. Do not use USB with mains-referenced nodes, unknown potentials or the primary side of power supplies. The software cannot change the safety rating of an instrument.
 
 ## 2. Install or restore
 
-1. Download the [beta assets](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.8.0-beta.1). Check the file hashes against **SHA256SUMS.txt**.
+1. Download the [beta assets](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.9.0-beta.1). Check the file hashes against **SHA256SUMS.txt**.
 2. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while powering on. Look for *Firmware Upgrade* and the *DST-210* drive.
-3. Copy **DST210_V0.2.0_RusXray_1.8b1.bin** into the drive’s **Upgrade file** folder using Explorer. Wait for the unit to finish and power off. Only use the combined image.
+3. Copy **DST210_V0.2.0_RusXray_1.9b1.bin** into the drive’s **Upgrade file** folder using Explorer. Wait for the unit to finish and power off. Only use the combined image.
 4. Hold **RUN** while powering on to start RusXray. A normal power-on starts the factory application. To restore the original firmware, repeat the update procedure using the unmodified FNIRSI update file for your unit.
 
 ## Operating the DST-210 offline
@@ -113,7 +113,44 @@ Use a first-order low-pass filter with accessible input, output and ground. Star
 | ![Events](images/events.png) | ![Snapshot](images/snapshot.png) |
 
 **28 Снимки — Snapshots.** Use ← → to browse events and OK for details. The latest 32 entries stay in RAM. The latest eight have slots for snapshots, when samples were available. A snapshot summarizes one 1024-sample block and may miss the exact instant of the fault. Power-off clears the log.
+<a id="bus19"></a>
+
+## 29 · CAN and 30 · Decoder
+
+On page **5/5**, open **29** for automatic Classic CAN search or **30** to start with LIN. Both entries share the same decoder. The engine speed example uses synthetic samples.
+
+![Extended CAN](images/can.png) ![LIN](images/lin.png)
+
+1. Start on an isolated low-voltage bench with USB disconnected. Verify the common ground. Probe the logic RXD output of an existing CAN transceiver with the scope input and connect the ground clip to bench GND. Never clip ground to CAN-L. The multimeter terminals do not provide a second synchronous input.
+2. **AUTO** tries 11 rates from 10 to 1000 kbit/s and both polarities. **LOCK** requires a valid CRC. Set the rate manually for infrequent frames. CAN-H indicates inverted polarity, RX/CAN-L normal polarity. The decoder uses a single input and has no differential receiver.
+3. Use **↑ ↓** to select a field and **← →** to change it. **OK** on CAN rate restarts the search. Increase range R if the input clips. Changing settings clears the history.
+4. **RUN** pauses or resumes capture. Select «Кадр» and browse the latest 32 entries with the arrows. **OK** returns to the latest. Each record previews up to eight bytes. **MODE** exits.
+
+| Profile | Output |
+| --- | --- |
+| Classic CAN | 11/29-bit ID, DATA/RTR, DLC, bytes, bit stuffing checks, CRC-15 and ACK slot |
+| LIN | Sync, ID, PID parity, classic and enhanced checksums |
+| UART 8N1 | HEX and ASCII groups, 115200 baud by default |
+| Modbus RTU | 8N1, address, function, exception flag, CRC-16 |
+| NMEA 0183 | Sentence preview and XOR verification |
+| MIDI | Channel messages, channel number and data |
+| SBUS | Inverted 100000 8E2, standard 00 trailer, channels 1–4, lost and failsafe flags |
+| CRSF | 420000 baud, type, CRC-8, first four channels in type 0x16 |
+| iBUS | 115200 servo packets, checksum and channels 1–4 |
+| DMX512 | Start code and up to eight initial slots |
+| NEC | Standard or extended address and command from an IR receiver |
+| Sony SIRC | 12, 15 and 20-bit messages |
+| DHT11 / DHT22 | Two profiles, temperature, humidity and checksum |
+| WS2812B | 800 kHz GRB to RGB after a reset gap |
+| 1-Wire ROM | Standard speed Read ROM and Match ROM with CRC-8 |
+| PWM | Frequency, duty cycle and high/low widths |
+
+**OBD-II within CAN.** Positive single-frame Mode 01 responses on IDs 7E8–7EF or 18DAF1xx can show RPM, speed, coolant and intake air temperatures, manifold pressure and throttle position. For instance, 04 41 0C 1A F8 means 1726 rpm. Other payloads remain in HEX. The meter sends no requests or acknowledgements.
+
+**Limits.** There are gaps between capture windows. A packet may straddle a boundary. Rejected candidates do not measure bus error rate. Studio receives only the latest entry per window when USB space allows. CAN FD, multi-frame ISO-TP reassembly, DBC and synchronized SPI, I²C and I²S are unsupported. Check electrical compatibility before probing. For an offline test use «Пример CAN» in Studio.
+
+[CAN 2.0](https://www.tekeye.uk/downloads/can2spec.pdf) · [OBD-II PID](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979) · [CRSF](https://github.com/tbs-fpv/tbs-crsf-spec/blob/main/crsf.md) · [SBUS](https://github.com/bolderflight/sbus)
 
 ---
 
-[Optional USB companion · Studio 1.2](../studio/README.md)
+[Optional USB companion · Studio 1.3](../studio/README.md)

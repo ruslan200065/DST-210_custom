@@ -23,6 +23,9 @@ static const Cmd generator[]={{"\324\316\320\314\300",LEFT,RIGHT,RIGHT},{"\327\3
 static const Cmd spectrum[]={{"\317\316\313\316\321\300",LEFT,RIGHT,RIGHT},{"\304\310\300\317\300\307\316\315",LEFT,RIGHT,OK},{"\314\300\312\321\310\314\323\314",LEFT,RIGHT,OK},{"\302\325\316\304 AC/DC",LEFT,RIGHT,RIGHT},{"OUT \303\326 / \321\322\316\317",51,52,53},{"\335\322\300\313\316\315 A / \321\301\320\316\321",NONE,NONE,57}};
 static const Cmd powerCmd[]={{"\315\316\314\310\315\300\313",LEFT,RIGHT,OK},{"\304\316\317\323\321\312",LEFT,RIGHT,OK},{"\317\323\313\334\321\300\326\310\310",LEFT,RIGHT,OK},{"\317\316\313\316\321\300",LEFT,RIGHT,OK},{"\304\310\300\317\300\307\316\315",LEFT,RIGHT,OK},{"\321\301\320\316\321",NONE,NONE,OK}};
 static const Cmd faults[]={{"\321\316\301\333\322\310\305",LEFT,RIGHT,OK},{"\320\305\306\310\314",LEFT,RIGHT,OK},{"\315\316\314\310\315\300\313",LEFT,RIGHT,OK},{"\304\316\317\323\321\312 V",LEFT,RIGHT,OK},{"\304\316\317\323\321\312 \330\310\314",LEFT,RIGHT,OK},{"\304\310\300\317\300\307\316\315",LEFT,RIGHT,OK},{"\316\327\310\321\322\310\322\334",NONE,NONE,OK}};
+static const Cmd decode19[]={
+ {"\317\320\316\322\316\312\316\313",LEFT,RIGHT,OK},{"\321\312\316\320\316\321\322\334",LEFT,RIGHT,OK},{"\317\316\313\337\320\315\316\321\322\334",LEFT,RIGHT,OK},
+ {"\304\310\300\317\300\307\316\315",LEFT,RIGHT,OK},{"\312\300\304\320",LEFT,RIGHT,OK},{"\316\327\310\321\322\310\322\334",NONE,NONE,OK}};
 static bool help=false;
 static uint8_t owner=255;
 static const Cmd* list;
@@ -38,6 +41,7 @@ static bool dirty=true;
 static void init(uint8_t a){
  owner=a;pos=0;help=false;dirty=true;list=nullptr;count=0;
  switch(a){
+ case 32:case 33:use(decode19);break;
  case 1:use(tester);break;
  case 5:use(signalCmd);break;
  case 6:use(logger);break;
@@ -91,6 +95,6 @@ void finish(Lcd& t,uint8_t a){
   auto& v=list[pos];
   snprintf(label,sizeof(label),"%d/%d %s %s",pos+1,count,v.title,v.action!=NONE?(v.plus!=NONE?"<> OK":"OK"):"<>");
  }else snprintf(label,sizeof(label),"%s",a==4?"\317\323\315\312\322 <>  OK \321\316\325\320\300\315\310\322\334":a==10?"\317\316\313\316\321\300 <>  OK \304\300\313\305\305":a==11?"\317\316\313\305 <>  OK \330\300\303 / \320\305\306\310\314":"\317\316\313\305 <>  OK \330\300\303");
- t.rxBar(label,help,a==28 || a==29 || a==31 || a==24 || a==25 || a==22 || a==23 || a==21 || a==20 || a==1 || a==5 || a==6 || a==8 || a==9);
+ t.rxBar(label,help,a==32 || a==33 || a==28 || a==29 || a==31 || a==24 || a==25 || a==22 || a==23 || a==21 || a==20 || a==1 || a==5 || a==6 || a==8 || a==9);
 }
 }

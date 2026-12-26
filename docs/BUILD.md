@@ -30,13 +30,16 @@ py -3.11 -m venv .venv
 .\build.ps1
 ```
 
-Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовый файл / Output — `studio/dist/RusXrayStudio12.exe`.
+The build compiles decode19.cpp into rx19.dll and bundles it into the EXE. Для запуска из исходников сначала соберите rx19.dll командой g++ из build.ps1.
+
+Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовый файл / Output — `studio/dist/RusXrayStudio13.exe`.
 
 | Test | Coverage · Проверка |
 | --- | --- |
 | `test_studio.py` | Serial fragmentation, recording, alarms · Фрагментация, запись, пороги |
 | `test11.py` | C++ packets, CRC, analysis, sweep · Пакеты прошивки, CRC, декодеры, АЧХ |
 | `test12.py` | Mock LCD, keys, settings and screenshots · Экран, кнопки, параметры и снимки интерфейса |
+| `test19.py` | 17 decoder profiles, CAN rates, CRC, partial frames, OBD-II · 17 профилей, скорости CAN, CRC, обрезанные кадры, OBD-II |
 | `test_ctl.py` | Actual C++ control handler with peripheral stubs · Обработчик команд C++ с имитацией периферии |
 
 These tests do not exercise physical USB, the ADC, DAC or analogue front end. Физический USB, АЦП, ЦАП и аналоговый вход требуют испытаний на приборе.

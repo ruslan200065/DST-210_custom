@@ -1,3 +1,4 @@
+import protocols
 from analysis11 import *
 from remote import Panel
 from serial.tools.list_ports import comports
@@ -110,7 +111,7 @@ def button(name,fn):
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('RusXray Studio   /   1.2   •   DST-210')
+        self.setWindowTitle('RusXray Studio   /   1.3   •   DST-210')
         self.resize(1260,790)
         self.setStyleSheet("""
         QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
@@ -141,7 +142,7 @@ class Studio(QWidget):
         self.rec=button('●  Запись',self.record)
         row(brand,None,self.status,self.port,button('Обновить',self.refresh),self.go,button('Демо',self.demo_mode),self.rec,button('Открыть',self.load))
         self.target=QComboBox()
-        for label,t in zip(['Осциллограф','Мультиметр','Инспектор','Тестер UART','Меню','Настройки','Регистратор','Питание','Сбои','Снимки','Генератор','FFT'],['scope','dmm','insp','tester','menu','set','logger','power','fault','events','gen','fft']):self.target.addItem(label,t)
+        for label,t in zip(['Осциллограф','Мультиметр','Инспектор','Тестер UART','Меню','Настройки','Регистратор','Питание','Сбои','Снимки','Генератор','FFT','CAN','Декодер'],['scope','dmm','insp','tester','menu','set','logger','power','fault','events','gen','fft','can','decode']):self.target.addItem(label,t)
         self.apply=button('Открыть на приборе',lambda:self.panel.openapp(self.target.currentData()))
         self.full=button('Загрузить STOP',self.pull)
         self.note=QLabel();self.note.setMinimumWidth(360);self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
@@ -221,17 +222,20 @@ class Studio(QWidget):
         self.off=button('Выкл. OUT',self.shutdown)
         self.abort=QShortcut(QKeySequence('Esc'),self);self.abort.activated.connect(lambda:self.shutdown() if self.driving else None)
         group(6,self.shape,QLabel('Гц'),self.hz,QLabel('мВ п-п'),self.mv,QLabel('%'),self.duty,self.startgen,self.scan,self.off)
-        self.protocol=combo('UART 8N1|ИК NEC|ШИМ')
+        self.protocol=combo('|'.join(protocols.NAMES))
         self.baud=num(50,3000000,115200);self.invert=QCheckBox('Инверсия')
-        group(7,self.protocol,QLabel('Бод'),self.baud,self.invert,button('Декодировать кадр',self.unpack))
+        self.protocol.currentIndexChanged.connect(self.change_protocol)
+        self.change_protocol(0)
+        self.text.setMaximumBlockCount(2000)
+        group(7,self.protocol,QLabel('Бод'),self.baud,self.invert,button('Разобрать кадр',self.unpack),button('Поиск CAN',lambda:self.unpack(True)),button('Пример CAN',self.samplecan))
         self.profile=combo('Питание • границы мультиметра|Эталон • СКО разности|Сигнал • перегрузка и пропадание')
         self.tol=dec(.10);self.tol.setMinimum(0)
         group(8,self.profile,QLabel('Порог сигнала, В'),self.tol,button('Выполнить проверку',self.diagnose),button('Отчёт TXT',self.export))
-        self.text.setPlainText('Выберите кадр на шкале и нажмите «Декодировать кадр».')
+        self.text.setPlainText('Выберите кадр на шкале и нажмите «Разобрать кадр».')
     def clear11(self):
         self.falls.clear();self.curve=[];self.sweep=[];self.pending.clear()
         self.runmode='';self.rate='';self.count11=0;self.clock11=time.monotonic();self.bytes11=0
-        self.diag.clear();self.text.setPlainText('Выберите кадр и нажмите «Декодировать кадр».');self.water.clear();self.fast=False
+        self.diag.clear();self.text.setPlainText('Выберите кадр и нажмите «Разобрать кадр».');self.water.clear();self.fast=False
     def armtrap(self):
         if self.trap:
             self.trap.file.close();self.trap=None;self.catch.setText('Ловить сбой');return
@@ -243,10 +247,30 @@ class Studio(QWidget):
     def remember(self):
         if self.frozen:
             self.ref=self.frozen[1];self.over.setChecked(True);self.draw()
-    def unpack(self):
-        if not self.frames:return self.text.setPlainText('Нет кадров')
-        stamp,m=self.frames[self.slider.value()]
-        self.text.setPlainText(stamp+'    '+self.protocol.currentText()+'\n'+logic(volts(m),m['hz'],self.protocol.currentIndex(),self.baud.value(),self.invert.isChecked()))
+    def change_protocol(self,idx):
+        speed=protocols.SPEEDS[idx]
+        self.baud.setEnabled(bool(speed))
+        if speed:self.baud.setValue(speed)
+        self.invert.setChecked(idx==6)
+        self.invert.setText('CAN-H' if idx==0 else 'Инверсия')
+    def samplecan(self):
+        self.protocol.setCurrentIndex(0)
+        self.baud.setValue(500000);self.invert.setChecked(False)
+        raw=protocols.example()
+        self.text.setPlainText('ДЕМО    •    Classic CAN    500 кбит/с    •    RX    •    синтетический кадр\n\n'+protocols.describe(raw,6000000,0,500000,False))
+    def unpack(self,auto=False):
+        if not self.frames:return self.text.setPlainText('Сначала получите осциллограмму. Для длинной записи используйте «Загрузить STOP».')
+        stamp,m=self.frames[min(len(self.frames)-1,self.slider.value())]
+        raw=decode(m);rate=m['hz']
+        if auto:
+            match=protocols.scan_can(raw,rate)
+            if not match:return self.text.setPlainText('Не найден целый кадр Classic CAN с верной CRC. Увеличьте длину захвата или частоту дискретизации.')
+            self.protocol.setCurrentIndex(0);self.baud.setValue(match[0]);self.invert.setChecked(match[1])
+        mode=self.protocol.currentIndex()
+        speed=self.baud.value()
+        desc=protocols.describe(raw,rate,mode,speed,self.invert.isChecked())
+        label=f'{speed} бод' if mode<10 else ''
+        self.text.setPlainText(f'{stamp}    {self.protocol.currentText()}   {label}   •   {len(raw)} точек   •   {rate:g} Гц\n\n'+desc)
     def diagnose(self):
         self.diag.setPlainText(('ДЕМО\n' if self.mode=='demo' else '')+report(list(self.frames),list(self.points),self.unit,self.profile.currentText(),self.low.value(),self.high.value(),self.ref,self.tol.value())+'\n'+self.footer.text())
     def startout(self,scan):
@@ -425,7 +449,7 @@ class Studio(QWidget):
             except OSError as e:self.record();self.note.setText(str(e))
         self.total+=1
         if t=='hello' and self.link and trusted(m):
-            self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb'
+            self.firmware=m['fw'];self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb'
             if 'rx17' in m.get('caps',[]):self.send('rx17',enable=1)
         elif t=='tick':self.lost=m['lost']
         elif t=='capture' and (self.capture is True or self.mode=='file'):
@@ -467,12 +491,14 @@ class Studio(QWidget):
         elif t=='bytes':
             b=bytes.fromhex(m['h']);self.nbytes+=len(b)
             self.logs[0].appendPlainText(stamp+'   '+b.hex(' ').upper()+'   │   '+''.join(chr(c) if 32<=c<127 else '·' for c in b))
+        elif t=='frame' and m.get('src')=='bus19':
+            self.text.appendPlainText(f"{stamp}  {m['proto']:<12} #{m['count']:<6} {m['title']:<15} {m['hex']:<24} {m['info']}")
         elif t in ('ack','insp','state','hello','frame','trigger'):
             if t=='ack' and self.link:
                 action=self.pending.pop(m.get('id'),None)
                 if action=='rx17':
                     self.fast=bool(m.get('ok'))
-                    if self.fast:self.status.setText('USB • '+('1.8' if self.panel.support else 'RX17'));self.send('get',what='state')
+                    if self.fast:self.status.setText('USB • '+(self.firmware.split()[-1] if self.panel.support else 'RX17'));self.send('get',what='state')
                 if action in ('keep','out'):
                     if m.get('ok'):self.acktime=time.monotonic()
                     elif self.driving:self.shutdown('OUT отклонён. Нужен RUN, местный генератор выкл.')
@@ -586,7 +612,8 @@ class Studio(QWidget):
                 self.chart.data(x,y,'мкс','В',mint);self.exportdata=('time_us,voltage_V',x,y)
             else:self.chart.x=[];self.chart.update()
         elif j==9:foot='Пульт USB     •     Автообновление экрана работает только на этой вкладке'
-        elif j in (7,8):foot='Результат последнего запуска • «Экспорт» сохраняет текст'
+        elif j==7:foot='Кадр осциллографа или последние пакеты с прибора    •    экспорт TXT'
+        elif j==8:foot='Результат последнего запуска • «Экспорт» сохраняет текст'
         elif j<3:self.chart.x=[];self.chart.update()
         else:foot='В окне сохраняются последние 10 000 строк'
         for card,key,value in zip(self.cards,info,vals):
@@ -619,7 +646,7 @@ if __name__=='__main__':
     if '--smoke' in sys.argv:
         win.demo_mode()
         def smoke():
-            win.tabs.setCurrentIndex(9);app.processEvents();win.grab().save(sys.argv[-1])
+            win.tabs.setCurrentIndex(7);win.samplecan();app.processEvents();win.grab().save(sys.argv[-1])
             for i in range(10):win.tabs.setCurrentIndex(i);win.grab()
             win.close()
         QTimer.singleShot(650,smoke)

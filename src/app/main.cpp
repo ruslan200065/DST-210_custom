@@ -76,6 +76,7 @@
 #include "RxNav.h"
 Lcd tft;
 namespace Diagnostics {void enter(Lcd&,int);void leave();void poll(Lcd&);bool recording();}
+namespace Bus19 {void enter(Lcd&,int);void leave();void poll(Lcd&);}
 namespace Lab {void enter(Lcd&,int);void leave();void poll(Lcd&);}
 namespace Transient {void enter(Lcd&,int);void leave();void poll(Lcd&);}
 namespace Response {void enter(Lcd&);void leave();void poll(Lcd&);}
@@ -945,6 +946,7 @@ static void dmmEnter() {
 static void leaveApp(uint8_t a, uint8_t to) {
     bool meterOn = to == APP_LOG || to == APP_DMM || to == APP_SCOPE;
     switch (a) {
+        case 32:case 33:Bus19::leave();inspRestore();Acq::pause();break;
         case 28:case 29:case 31:Diagnostics::leave();inspRestore();Acq::pause();break;
         case 24:case 25:Lab::leave();inspRestore();Acq::pause();break;
         case 22:case 23:Transient::leave();inspRestore();Acq::pause();break;
@@ -974,6 +976,7 @@ static void leaveApp(uint8_t a, uint8_t to) {
 static void enterApp(uint8_t a) {
     RX::init(a);Keys::route(-1,0);
     app = a;
+    if(a==32||a==33){Bus19::enter(tft,a);return;}
     if(a==28||a==29||a==31){Diagnostics::enter(tft,a);return;}
     if(a==24||a==25){Lab::enter(tft,a);return;}
     if(a==22||a==23){Transient::enter(tft,a);return;}
@@ -1039,10 +1042,10 @@ static int8_t imageCheck(uint32_t& got);   // below
 // to the page when it changes (Link::state compares), looked at ten times a
 // second; counters that move all the time are left out.
 static void stateJson(char* buf, uint16_t size) {
-    static const char* const APP[] = { "menu", "tester", "?", "sender", "settings", "insp", "logger", "?", "dmm", "logger", "resistor", "ohm", "divider", "led", "rail", "rc", "lc", "parallel", "pwm", "cap", "watch", "response","capstep","rctest","generator","fft","?","?","power","faults","?","events" };
+    static const char* const APP[] = { "menu", "tester", "?", "sender", "settings", "insp", "logger", "?", "dmm", "logger", "resistor", "ohm", "divider", "led", "rail", "rc", "lc", "parallel", "pwm", "cap", "watch", "response","capstep","rctest","generator","fft","?","?","power","faults","?","events","can","decode" };
     static const char* const VIEW[] = { "prot", "hex", "chars", "large", "teach", "health" };
     Link::Json j(buf, size);
-    j.str("t", "state").str("app", app < 32 ? APP[app] : "?");
+    j.str("t", "state").str("app", app < 34 ? APP[app] : "?");
 #ifdef SCOPE_VIEW
     if (app == APP_SCOPE) j.str("view", "scope").str("run", Scope::runState());
 #endif
@@ -1079,7 +1082,7 @@ static bool switchApp(const char* line) {
     char to[8] = "";
     Link::field(line, "to", to, sizeof(to));
     uint8_t want = !strcmp(to, "insp") ? APP_INSP : !strcmp(to, "tester") ? APP_TESTER
-                 : !strcmp(to,"set") ? APP_SET : !strcmp(to,"fft") ? 25 : !strcmp(to,"gen") ? 24 : !strcmp(to,"power") ? 28 : !strcmp(to,"fault") ? 29 : !strcmp(to,"events") ? 31 : !strcmp(to, "menu") ? APP_MENU : !strcmp(to, "logger") ? APP_LOG
+                 : !strcmp(to,"can") ? 32 : !strcmp(to,"decode") ? 33 : !strcmp(to,"set") ? APP_SET : !strcmp(to,"fft") ? 25 : !strcmp(to,"gen") ? 24 : !strcmp(to,"power") ? 28 : !strcmp(to,"fault") ? 29 : !strcmp(to,"events") ? 31 : !strcmp(to, "menu") ? APP_MENU : !strcmp(to, "logger") ? APP_LOG
 #ifdef DMM_APP
                  : !strcmp(to, "dmm") ? APP_DMM
 #endif
@@ -1438,6 +1441,7 @@ void loop() {
 
     if(RX::begin(app)){go(APP_MENU);return;}
     switch (app) {
+        case 32:case 33:Bus19::poll(tft);break;
         case 28:case 29:case 31:Diagnostics::poll(tft);break;
         case 24:case 25:Lab::poll(tft);break;
         case 22:case 23:Transient::poll(tft);break;
@@ -1451,7 +1455,7 @@ void loop() {
             if(Lab::active())Menu::outputBadge(tft,Lab::frequency());
             if (pick < 0) break;
             if(pick==30){smartStart=true;go(APP_INSP);break;}
-            if(pick==28||pick==29||pick==31){go(pick);break;}
+            if(pick==28||pick==29||pick==31||pick==32||pick==33){go(pick);break;}
             if(pick==26){Lab::stopOutput();signalVoltage=true;Meter::begin();go(APP_INSP);break;}
             if(pick==27){Lab::stopOutput();fromInsp=false;ttlPreset(5);go(APP_TESTER);break;}
             if (pick>=10 && pick<=25){go(pick);break;}

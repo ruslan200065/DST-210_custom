@@ -1,6 +1,6 @@
-# RusXray Studio 1.2
+# RusXray Studio 1.3
 
-[Back to firmware](../README.md) · [Русский](README.ru.md) · [Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.8.0-beta.1/RusXrayStudio12.exe) · [USB](../docs/USB.md)
+[Back to firmware](../README.md) · [Русский](README.ru.md) · [Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.9.0-beta.1/RusXrayStudio13.exe) · [USB](../docs/USB.md)
 
 Optional Windows companion for RusXray. The standalone executable is unsigned. The UI is in Russian. The screenshots use demo signals and a test LCD stream.
 
@@ -8,7 +8,7 @@ Optional Windows companion for RusXray. The standalone executable is unsigned. T
 
 ## Connect Studio
 
-Run **RusXrayStudio12.exe**. The interface is in Russian. Select **Демо** to explore the analysis tools without hardware. The remote panel requires a live connection. For actual measurements, start RusXray, click **Обновить** (refresh), choose the newly appearing COM port and click **Подключить** (connect). Close any serial monitor using that port. The update drive and the run-time serial port are different modes.
+Run **RusXrayStudio13.exe**. The interface is in Russian. Select **Демо** to explore the analysis tools without hardware. The remote panel requires a live connection. For actual measurements, start RusXray, click **Обновить** (refresh), choose the newly appearing COM port and click **Подключить** (connect). Close any serial monitor using that port. The update drive and the run-time serial port are different modes.
 
 Open **Пульт** (remote) → **Осциллограф** (scope). The left area shows periodic LCD snapshots. The middle area sends key presses to the current firmware screen. The right area reads and edits the scope setup. **Считать** fetches current values and discards unsubmitted edits. **Применить + RUN** applies all fields together and starts a fresh capture. Save a stopped trace before doing this.
 
@@ -34,7 +34,11 @@ Open **Пульт** (remote) → **Осциллограф** (scope). The left ar
 - **FFT and spectrogram.** The PC subtracts the mean and applies a Hann window. Colors show peak amplitude relative to 1 V. The newest row is at the bottom. Rows are indexed by frame rather than elapsed time.
 - **Generator.** Turn off local outputs and enter scope RUN. Select **Генератор и АЧХ**. Five shapes, 1–10,000 Hz, 100–2800 mV peak-to-peak, 1.55 V center. Press Esc to request shutdown. The firmware expires the remote output lease after about 2.5 seconds without renewal in its main loop. Verify the output before connecting a circuit.
 - **Sweep.** Connect OUT to a passive filter input, the ×1 probe to its output and returns to a common ground. Never connect two driven outputs. **Снять АЧХ** selects R6, adapts the time base and fits a sine at 32 points from 50 Hz to 10 kHz. The median of three frames is compared with the requested generator amplitude. This is a magnitude estimate without a second reference channel or phase measurement. Range and timing remain changed after the sweep.
-- **Decoder.** Select a frame, polarity and UART 8N1, NEC or PWM. For 115200 baud use at least 691,200 samples/s. SPI, I²C and I²S need additional synchronized lines and are not decoded.
+- **Decoder.** Select a saved scope capture and use «Поиск CAN» for CAN. For other profiles choose protocol, rate and polarity and click «Разобрать кадр». UART at 115200 needs at least 691,200 samples/s. Firmware modes 29 and 30 also send summaries here. These summaries do not contain raw samples.
+
+**Try it offline.** Click «Пример CAN» for a three-frame example. Frame two reports 1726 rpm and frame three is an unacknowledged RTR. [Profiles and limitations](../docs/GUIDE.md#bus19).
+
+![Studio 1.3 CAN example](../docs/images/studio-can.png)
 - **Storage.** **Запись** stores incoming measurement packets in JSONL. **Открыть** loads them. The viewer keeps the latest 2,000 frames, 100,000 readings of the current series and 10,000 log lines. Export a plot to CSV, a report to TXT or the window to PNG.
 
 ## Reporting a problem

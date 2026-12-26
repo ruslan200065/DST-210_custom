@@ -39,3 +39,15 @@ After RX17 negotiation JSON and binary messages share the same stream. A binary 
 После включения RX17 двоичные кадры чередуются с JSON. После сигнатуры идут длина данных, флаги, номер, частота отсчётов, отсчёты на вольт ×1000, время в мс, ноль, частота OUT, номер захвата, смещение, полная длина и диапазон. CRC32 охватывает заголовок без сигнатуры и данные.
 
 Fields in order are length, flags, sequence, sample rate, counts/V ×1000, device ms, zero, OUT Hz, capture ID, offset, total length and range. Flags bit 0 = STOP, bit 1 = DC. The bulk command transfers a stopped capture in chunks of at most 2048 bytes. Команда bulk загружает остановленный кадр блоками до 2048 байт.
+
+## Bus monitor · Монитор протоколов
+
+```json
+{"t":"cmd","id":29,"do":"app","to":"can"}
+{"t":"cmd","id":30,"do":"app","to":"decode"}
+{"t":"frame","src":"bus19","proto":"CAN 2.0","baud":500000,"count":2,"title":"EXT 18DAF110","info":"DATA DLC 8  CRC OK ACK  OBD 1726.00 rpm","hex":"04 41 0C 1A F8 00 00 00 "}
+```
+
+Use either command to open a mode. The device sends at most one preview per capture window, containing the latest decoded record, if buffer space permits. The count is cumulative since the last reset of the decoder. Baud is zero for pulse profiles. The hex field contains up to eight bytes.
+
+Выберите одну из двух команд для запуска режима. Если есть место в буфере, прибор передаёт последнюю запись окна. Поле count содержит число записей с последнего сброса декодера, baud равно нулю для импульсных профилей, hex содержит до восьми байтов.

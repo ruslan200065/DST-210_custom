@@ -6,18 +6,18 @@
 
 ### Custom firmware for the FNIRSI DST-210
 
-![RusXray 1.8 beta 1](https://img.shields.io/badge/firmware-1.8_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 1.9 beta 1](https://img.shields.io/badge/firmware-1.9_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.8.0-beta.1/DST210_V0.2.0_RusXray_1.8b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.8.0-beta.1)
+**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.9.0-beta.1/DST210_V0.2.0_RusXray_1.9b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.9.0-beta.1)
 
 </div>
 
 **RusXray runs on the DST-210 itself.** Hold **RUN** at power-on to open the Russian-language interface. Switch on normally to use the original FNIRSI application. Once installed, the meter works on battery power without a computer.
 
-Use the generator and scope together to check a filter, measure DC voltage and ripple on one screen, or leave the meter watching a signal for intermittent faults. The five menu pages include 28 entries.
+Use the generator and scope together to check a filter, measure DC voltage and ripple on one screen, or leave the meter watching a signal for intermittent faults. The five menu pages include 30 entries.
 
 | 1/5 · Measurements | 25 · DC voltage and ripple |
 | :---: | :---: |
@@ -31,12 +31,22 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 ## Install and open the menu
 
 1. Disconnect all probes. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while turning it on.
-2. Copy **DST210_V0.2.0_RusXray_1.8b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
+2. Copy **DST210_V0.2.0_RusXray_1.9b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
 3. Disconnect USB. Hold **RUN** while powering on. In the menu, **MODE** changes pages, the arrows select a tile, **OK** opens it and **AUTO** shows hints.
 
 [Read the operating guide and rollback steps](docs/GUIDE.md)
 
 ## What you can do on the instrument
+
+### Read CAN and other signals on the meter
+
+| 29 · CAN — OBD-II response | 30 · Decoder — LIN packet |
+| --- | --- |
+| ![CAN at 500 kbit/s, 1726 rpm](docs/images/can.png) | ![LIN ID 12](docs/images/lin.png) |
+
+**On menu page five**, open CAN for rate and polarity search. In the example above the meter reads extended ID 18DAF110, checks the CRC and shows engine speed. Open Decoder to choose a protocol manually. Both entries share 17 profiles including Modbus RTU, SBUS, CRSF, NEC and 1-Wire ROM.
+
+[All profiles, controls and limits](docs/GUIDE.md#bus19) · [Studio example](studio/README.md)
 
 ### Follow a signal through a circuit
 
@@ -68,11 +78,11 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 | 2 · Workbench | Resistor · Ohm’s law · Divider · LED · DC monitor · Settings |
 | 3 · Tools | RC filter · LC circuit · Parallel resistors · PWM · Capacitor code · Stopwatch |
 | 4 · Lab | Capacitance · RC test · Generator · FFT spectrum · Signal + V · TTL UART |
-| 5 · Diagnostics | Power · Faults · Analysis · Snapshots |
+| 5 · Diagnostics | Power · Faults · Analysis · Snapshots · CAN · Decoder |
 
 ## Optional Windows companion
 
-**RusXray Studio 1.2** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 1.3** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
