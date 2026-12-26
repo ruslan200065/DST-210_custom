@@ -1,52 +1,83 @@
 <div align="center">
 
-**English  ·  [Русский](README.ru.md)**
+**English** · [Русский](README.ru.md)
 
-# RusXray &nbsp; / &nbsp; Studio
+# RusXray
 
-### A USB workbench for the FNIRSI DST-210
+### Custom firmware for the FNIRSI DST-210
 
-![Firmware](https://img.shields.io/badge/RusXray-1.8_beta_1-48e5c2?style=flat-square&labelColor=132234)
-![Studio](https://img.shields.io/badge/Studio-1.2-79baff?style=flat-square&labelColor=132234)
-![Windows](https://img.shields.io/badge/Windows-x64-ffbc63?style=flat-square&labelColor=132234)
-![Device](https://img.shields.io/badge/DST--210-1_MB-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 1.8 beta 1](https://img.shields.io/badge/firmware-1.8_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
+![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
+![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Download the beta](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.8.0-beta.1)** &nbsp; · &nbsp; [Setup & controls](docs/GUIDE.md) &nbsp; · &nbsp; [Build from source](docs/BUILD.md) &nbsp; · &nbsp; [USB](docs/USB.md)
+**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.8.0-beta.1/DST210_V0.2.0_RusXray_1.8b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.8.0-beta.1)
 
 </div>
 
-Set a trigger on the PC, catch a transient on the meter, then examine the stopped capture in Studio. The DST-210 handles sampling and signal generation. Your PC keeps the history, computes the FFT and exports measurements.
+**RusXray runs on the DST-210 itself.** Hold **RUN** at power-on to open the Russian-language interface. Switch on normally to use the original FNIRSI application. Once installed, the meter works on battery power without a computer.
 
-![Remote controls with a simulated LCD stream](docs/images/remote.png)
+Use the generator and scope together to check a filter, measure DC voltage and ripple on one screen, or leave the meter watching a signal for intermittent faults. The five menu pages include 28 entries.
+
+| 1/5 · Measurements | 25 · DC voltage and ripple |
+| :---: | :---: |
+| ![1/5 · Measurements](docs/images/measure.png) | ![25 · DC voltage and ripple](docs/images/power.png) |
+
+*The 320 × 240 screens on this page come from the firmware display code running with simulated inputs. The English guide translates the Russian menu labels.*
 
 > [!IMPORTANT]
-> Experimental build for the **1 MB DST-210** with the **V0.2.0** factory base. Firmware and desktop UI are in Russian. The screenshots use demo data and a simulated LCD stream. This version has passed software tests only. USB throughput, calibration, trigger behavior and generator output still need hardware verification.
+> **Beta for the 1 MB DST-210 only.** The combined update includes FNIRSI V0.2.0. Keep the original update for recovery. This build has passed software tests only. Hardware behavior and measurement accuracy remain unverified.
 
-## First five minutes
+## Install and open the menu
 
-1. Download `RusXrayStudio12.exe` and select **Демо**. No driver, meter or Python installation is needed for the demo.
-2. Read the [installation and rollback guide](docs/GUIDE.md). Keep your original update file before changing the firmware.
-3. Start RusXray with **RUN**, connect USB, choose the new COM port and click **Подключить**. Open **Пульт → Осциллограф**.
+1. Disconnect all probes. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while turning it on.
+2. Copy **DST210_V0.2.0_RusXray_1.8b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
+3. Disconnect USB. Hold **RUN** while powering on. In the menu, **MODE** changes pages, the arrows select a tile, **OK** opens it and **AUTO** shows hints.
 
-## Inside Studio
+[Read the operating guide and rollback steps](docs/GUIDE.md)
 
-| Tool | What you can do |
+## What you can do on the instrument
+
+### Follow a signal through a circuit
+
+| 21 · Waveform generator | 22 · 1024-point FFT |
+| :---: | :---: |
+| ![21 · Waveform generator](docs/images/generator.png) | ![22 · 1024-point FFT](docs/images/fft.png) |
+
+Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output and switch to the scope or FFT. Inspect a waveform with A/B cursors and persistence, or hold spectral peaks. For a filter, the dedicated **АЧХ** mode compares a reference sweep with a second pass through the circuit at 18 frequencies from 50 Hz to 8 kHz.
+
+### Catch an intermittent fault
+
+| 26 · Event log | 28 · Signal snapshot |
+| :---: | :---: |
+| ![26 · Event log](docs/images/events.png) | ![28 · Signal snapshot](docs/images/snapshot.png) |
+
+**Питание** combines DC readings from the meter with AC ripple from the scope. **Сбои** watches for events such as supply dips, missing pulses and frequency changes. The device keeps 32 events in RAM and reserves waveform space for the latest eight entries. Review them before power-off.
+
+### Identify signals and components
+
+- **Signal analysis** — inspect PWM frequency and duty cycle, look for UART activity, or monitor supply voltage alongside a signal. A dedicated TTL receiver includes a 115200 baud preset.
+- **Capacitance and RC test** — estimate capacitance from a step response with a known series resistor. Two passes can estimate both parameters of a simple RC low-pass filter.
+- **Bench tools** — read resistor bands and capacitor codes, size an LED resistor and calculate voltage dividers, RC filters and LC resonance.
+
+## All five menu pages
+
+| Page | Entries in screen order |
 | --- | --- |
-| Remote panel | Read the LCD, press keys, set 16 time bases and 10 input ranges, select coupling, trigger slope and level. |
-| Oscilloscope | Use two cursors, compare a reference trace and fetch up to 64,000 stopped samples with CRC32. |
-| Spectrum | Inspect a Hann-windowed FFT or watch the last 240 spectral rows. |
-| Generator | Choose five waveforms or sweep 32 frequencies from 50 Hz to 10 kHz for a magnitude estimate. |
-| Fault capture | Keep up to 20 frames before and after a violation, review meter trends and export CSV, TXT, PNG or JSONL. |
-| Digital signals | Decode UART 8N1, NEC and PWM on one input. View received bytes as HEX and ASCII. |
+| 1 · Measurements | Multimeter · Oscilloscope · Log · Signal · RS232 test · Frequency response |
+| 2 · Workbench | Resistor · Ohm’s law · Divider · LED · DC monitor · Settings |
+| 3 · Tools | RC filter · LC circuit · Parallel resistors · PWM · Capacitor code · Stopwatch |
+| 4 · Lab | Capacitance · RC test · Generator · FFT spectrum · Signal + V · TTL UART |
+| 5 · Diagnostics | Power · Faults · Analysis · Snapshots |
 
-| Reference overlay | Spectrum history |
-| --- | --- |
-| ![Scope](docs/images/scope.png) | ![FFT](docs/images/spectrogram.png) |
-| **Frequency response** | **Meter trend** |
-| ![Gain](docs/images/response.png) | ![DMM](docs/images/meter.png) |
+## Optional Windows companion
 
-## Limits and credits
+**RusXray Studio 1.2** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
-USB carries discrete captures. Events between frames may be missed. The rotary selector, leads and power-on sequence remain physical. Use only isolated low-voltage test circuits with a known common ground. Keep USB away from mains-referenced circuits.
+[Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
-Firmware derived from [zeromem0/aprecio · 7dcf425](https://github.com/zeromem0/aprecio/tree/7dcf425a38ccf844ba641235a978fcd039d4aff4). Independent project. FNIRSI owns the original firmware. The combined update includes its V0.2.0 application. The original factory archive must be supplied separately for local builds.
+## Source and credits
+
+[Firmware source](src/app) · [Build instructions](docs/BUILD.md) · [Update packer](tools/210/make_update.py)
+
+RusXray is an independent project derived from [zeromem0/aprecio · 7dcf425](https://github.com/zeromem0/aprecio/tree/7dcf425a38ccf844ba641235a978fcd039d4aff4). The factory firmware belongs to FNIRSI. Supply the original archive separately when building locally.
