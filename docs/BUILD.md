@@ -1,0 +1,42 @@
+# Build · Сборка
+
+[English](../README.md) · [Русский](../README.ru.md) · [USB](USB.md)
+
+## Firmware · Прошивка
+
+Use PlatformIO Core and Python 3.11. The `flash_210` environment pins ststm32 19.4.0, STM32duino 2.12.0 and Adafruit GFX 1.12.6. Supply the official DST-210 V0.2.0 ZIP separately. Run from the repository root.
+
+Для прошивки нужны PlatformIO Core и Python 3.11. Проект фиксирует версии платформы и библиотек. Положите штатный архив DST-210 V0.2.0 в корень проекта и выполните команды из этого каталога.
+
+```powershell
+pio run -e flash_210
+python tools/210/make_update.py DST-210_Firmware_V0.2.0.zip --out update
+```
+
+**Only the combined image in `update/` is an update.** The script reuses the factory file name. Keep the two files separate. The application starts at 0x08007000 and the added code at 0x08075000. Do not copy the intermediate PlatformIO firmware.bin to the device.
+
+**Используйте только объединённый файл из `update/`.** Скрипт сохраняет заводское имя файла. Храните оригинал отдельно. Не копируйте на прибор промежуточный firmware.bin из PlatformIO.
+
+## Studio · Windows x64
+
+Python 3.11 x64, MinGW g++ with C++17 in PATH and PowerShell. Use a clean virtual environment. The build script installs the packages listed in requirements.txt, runs the tests and calls PyInstaller.
+
+Понадобятся Python 3.11 x64, MinGW g++ с C++17 в PATH и PowerShell. Скрипт устанавливает зависимости, выполняет тесты и собирает приложение PyInstaller.
+
+```powershell
+cd studio
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+.\build.ps1
+```
+
+Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовый файл / Output — `studio/dist/RusXrayStudio12.exe`.
+
+| Test | Coverage · Проверка |
+| --- | --- |
+| `test_studio.py` | Serial fragmentation, recording, alarms · Фрагментация, запись, пороги |
+| `test11.py` | C++ packets, CRC, analysis, sweep · Пакеты прошивки, CRC, декодеры, АЧХ |
+| `test12.py` | Mock LCD, keys, settings and screenshots · Экран, кнопки, параметры и снимки интерфейса |
+| `test_ctl.py` | Actual C++ control handler with peripheral stubs · Обработчик команд C++ с имитацией периферии |
+
+These tests do not exercise physical USB, the ADC, DAC or analogue front end. Физический USB, АЦП, ЦАП и аналоговый вход требуют испытаний на приборе.
