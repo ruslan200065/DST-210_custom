@@ -1,4 +1,5 @@
 import protocols
+from assistant_bridge import Bridge
 from analysis11 import *
 from remote import Panel
 from serial.tools.list_ports import comports
@@ -101,7 +102,7 @@ class Chart(QWidget):
         if len(self.marks)==2:
             i,j=self.marks
             info.append(f'ΔX  {abs(self.x[j]-self.x[i]):.6g} {self.units[0]}     ΔY  {self.y[j]-self.y[i]:+.5g} {self.units[1]}')
-        p.drawText(82,26,'      '.join(info) or 'ЛКМ   курсоры A / B      •      Колесо   масштаб      •      ПКМ   сброс')
+        p.drawText(82,26,getattr(self,'banner','') or '      '.join(info) or 'ЛКМ   курсоры A / B      •      Колесо   масштаб      •      ПКМ   сброс')
 
 def button(name,fn):
     b=QPushButton(name)
@@ -111,7 +112,7 @@ def button(name,fn):
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('RusXray Studio   /   1.3   •   DST-210')
+        self.setWindowTitle('RusXray Studio   /   1.4   •   DST-210')
         self.resize(1260,790)
         self.setStyleSheet("""
         QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
@@ -132,7 +133,7 @@ class Studio(QWidget):
             h=QHBoxLayout();v.addLayout(h)
             for w in widgets:
                 if w is None:h.addStretch()
-                else:h.addWidget(w)
+                else:h.addWidget(w,1 if w is getattr(self,'note',None) else 0)
         self.link=self.file=self.capture=None
         self.mode='';self.ready=False;self.seq=0
         brand=QLabel('RusXray  /  Studio');brand.setObjectName('brand')
@@ -141,12 +142,14 @@ class Studio(QWidget):
         self.go=button('Подключить',self.connect_port);self.go.setObjectName('go')
         self.rec=button('●  Запись',self.record)
         row(brand,None,self.status,self.port,button('Обновить',self.refresh),self.go,button('Демо',self.demo_mode),self.rec,button('Открыть',self.load))
-        self.target=QComboBox()
+        self.target=QComboBox();self.target.setMinimumWidth(166)
         for label,t in zip(['Осциллограф','Мультиметр','Инспектор','Тестер UART','Меню','Настройки','Регистратор','Питание','Сбои','Снимки','Генератор','FFT','CAN','Декодер'],['scope','dmm','insp','tester','menu','set','logger','power','fault','events','gen','fft','can','decode']):self.target.addItem(label,t)
         self.apply=button('Открыть на приборе',lambda:self.panel.openapp(self.target.currentData()))
         self.full=button('Загрузить STOP',self.pull)
-        self.note=QLabel();self.note.setMinimumWidth(360);self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
-        row(QLabel('DST-210'),self.target,self.apply,self.full,self.note)
+        self.note=QLabel();self.note.setMinimumWidth(60);self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        self.bridge=Bridge(self)
+        self.bridge.button.raise_()
+        row(QLabel('DST-210'),self.target,self.apply,self.full,self.note,self.bridge.button)
         self.tabs=QTabBar();self.tabs.setUsesScrollButtons(True)
         for t in ['Осциллограф','Спектр FFT','Мультиметр','UART','События','Спектрограмма','Генератор и АЧХ','Декодер','Диагностика','Пульт']:self.tabs.addTab(t)
         v.addWidget(self.tabs)
@@ -302,6 +305,7 @@ class Studio(QWidget):
             self.rate=f'{self.count11/dt:.1f} кадр/с   {(amount-self.bytes11)/dt/1000:.1f} кБ/с'
             self.bytes11=amount;self.clock11=now;self.count11=0
     def onframe(self,ts,m):
+        self.bridge.frame(ts,m)
         self.count11+=1
         if self.trap:
             try:
@@ -384,6 +388,7 @@ class Studio(QWidget):
             self.link.stop.set();self.link.join(.6)
         self.link=None;self.ready=False;self.mode='';self.capture=None
         self.panel.clear()
+        self.bridge.clear_source()
         self.go.setText('Подключить');self.status.setText('Автономно')
         self.draw()
     def closeEvent(self,e):
@@ -396,14 +401,16 @@ class Studio(QWidget):
         self.status.setText('Ожидание USB');self.go.setText('Отключить')
     def demo_mode(self):
         if self.mode=='demo':return self.end()
-        self.end();self.reset();self.mode='demo';self.status.setText('ДЕМО  •  1 кГц')
+        self.end();self.reset();self.mode='demo';self.bridge.refresh();self.status.setText('ДЕМО  •  1 кГц')
     def send(self,action,**kw):
         if self.link and self.ready:
             self.seq+=1
             if action in ('rx17','out','keep','bulk'):self.pending[self.seq]=action
             if len(self.pending)>100:self.pending.pop(min(self.pending))
             try:self.link.tx.put_nowait(dict(t='cmd',id=self.seq,do=action,**kw))
-            except queue.Full:self.note.setText('Очередь занята')
+            except queue.Full:
+                self.pending.pop(self.seq,None);self.note.setText('Очередь занята');return False
+            return True
     def pull(self):
         self.capture=True;self.deadline=time.monotonic()+4;self.send('bulk' if self.fast else 'capture')
         self.note.setText('Запрос остановленного кадра…')
@@ -434,7 +441,7 @@ class Studio(QWidget):
                         self.note.setText(f'Прочитано {i} пакетов')
                         QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
         except OSError as e:self.note.setText(str(e));return
-        self.note.setText('Архив загружен');self.capture=None;self.sync()
+        self.note.setText('Архив загружен');self.capture=None;self.sync();self.bridge.refresh()
     def accept(self,ts,m):
         t=m['t']
         stamp=time.strftime('%H:%M:%S',time.localtime(ts))+f'.{int(ts*1000)%1000:03d}'
@@ -442,14 +449,16 @@ class Studio(QWidget):
         if self.link and t in ('hello','screen','ctl','state','ack'):
             internal=t=='ack' and m.get('id') in self.panel.req
             self.panel.accept(m)
+            self.bridge.observe(ts,m)
             if internal:return
+        else:self.bridge.observe(ts,m)
         if t in ('screen','ctl'):return
         if self.file:
             try:self.file.write(json.dumps([ts,m],ensure_ascii=False)+'\n')
             except OSError as e:self.record();self.note.setText(str(e))
         self.total+=1
         if t=='hello' and self.link and trusted(m):
-            self.firmware=m['fw'];self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb'
+            self.firmware=m['fw'];self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb';self.bridge.refresh()
             if 'rx17' in m.get('caps',[]):self.send('rx17',enable=1)
         elif t=='tick':self.lost=m['lost']
         elif t=='capture' and (self.capture is True or self.mode=='file'):
@@ -646,7 +655,7 @@ if __name__=='__main__':
     if '--smoke' in sys.argv:
         win.demo_mode()
         def smoke():
-            win.tabs.setCurrentIndex(7);win.samplecan();app.processEvents();win.grab().save(sys.argv[-1])
+            win.tabs.setCurrentIndex(0);win.sync();app.processEvents();win.grab().save(sys.argv[-1])
             for i in range(10):win.tabs.setCurrentIndex(i);win.grab()
             win.close()
         QTimer.singleShot(650,smoke)

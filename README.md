@@ -82,9 +82,13 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 
 ## Optional Windows companion
 
-**RusXray Studio 1.3** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 1.4** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
+
+**[Studio 1.4 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.4.0-beta.1/RusXrayStudio14-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
+
+With operator permission an agent can select a mode, configure the scope, read the meter and compare a trace with the spectrum of the same capture.
 
 ## Source and credits
 
