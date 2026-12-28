@@ -8,7 +8,7 @@ PROFILES = ('can','lin','uart','modbus','nmea','midi','sbus','crsf','ibus','dmx'
 TIMES = (1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000)
 WRITE = ('set_mode','scope_action','configure_scope')
 TOOLS = WRITE + ('status','read_scope','read_meter','graph','decode_frame','recent_messages',
-                 'device_screen','scope_settings','fetch_stopped')
+                 'device_screen','scope_settings','fetch_stopped','board_start','board_step','board_status','board_finish')
 
 def endpoint():
     root = os.getenv('RUSXRAY_RUNTIME') or os.getenv('LOCALAPPDATA') or Path.home()/'.local/share'

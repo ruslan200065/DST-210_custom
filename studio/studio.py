@@ -1,5 +1,6 @@
 import protocols
 from assistant_bridge import Bridge
+from board_panel import BoardPanel
 from analysis11 import *
 from remote import Panel
 from serial.tools.list_ports import comports
@@ -112,7 +113,7 @@ def button(name,fn):
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('RusXray Studio   /   1.4   •   DST-210')
+        self.setWindowTitle('RusXray Studio   /   1.5   •   DST-210')
         self.resize(1260,790)
         self.setStyleSheet("""
         QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
@@ -149,7 +150,9 @@ class Studio(QWidget):
         self.note=QLabel();self.note.setMinimumWidth(60);self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         self.bridge=Bridge(self)
         self.bridge.button.raise_()
-        row(QLabel('DST-210'),self.target,self.apply,self.full,self.note,self.bridge.button)
+        self.board=BoardPanel(self)
+        self.board_button=button('Проверка платы',self.board.open_panel)
+        row(QLabel('DST-210'),self.target,self.apply,self.full,self.note,self.board_button,self.bridge.button)
         self.tabs=QTabBar();self.tabs.setUsesScrollButtons(True)
         for t in ['Осциллограф','Спектр FFT','Мультиметр','UART','События','Спектрограмма','Генератор и АЧХ','Декодер','Диагностика','Пульт']:self.tabs.addTab(t)
         v.addWidget(self.tabs)
@@ -277,6 +280,7 @@ class Studio(QWidget):
     def diagnose(self):
         self.diag.setPlainText(('ДЕМО\n' if self.mode=='demo' else '')+report(list(self.frames),list(self.points),self.unit,self.profile.currentText(),self.low.value(),self.high.value(),self.ref,self.tol.value())+'\n'+self.footer.text())
     def startout(self,scan):
+        if self.board.busy():return self.note.setText('Сначала завершите шаг проверки')
         if self.driving:return
         if self.mode!='demo':
             if not self.fast:return self.note.setText('Требуется RusXray 1.7')
@@ -339,6 +343,7 @@ class Studio(QWidget):
             m.update(gen=hz,hz=fs,perVolt=pv,d=base64.b64encode(np.rint(128+pv*v).astype('u1')).decode())
         elif self.i//4%50==40:
             data=bytearray(decode(m));data[200:205]=250;m['d']=base64.b64encode(data).decode()
+        self.board.training_data(m,meter)
         return m,meter,uart
     def update11(self,j):
         for tab,controls in self.controls.items():
@@ -388,6 +393,7 @@ class Studio(QWidget):
             self.link.stop.set();self.link.join(.6)
         self.link=None;self.ready=False;self.mode='';self.capture=None
         self.panel.clear()
+        self.board.interrupt('Источник отключён или сменился')
         self.bridge.clear_source()
         self.go.setText('Подключить');self.status.setText('Автономно')
         self.draw()
@@ -403,6 +409,9 @@ class Studio(QWidget):
         if self.mode=='demo':return self.end()
         self.end();self.reset();self.mode='demo';self.bridge.refresh();self.status.setText('ДЕМО  •  1 кГц')
     def send(self,action,**kw):
+        if self.board.busy() and action not in ('get','rx17') and not self.board.issuing:
+            self.note.setText('Сначала прервите активный замер')
+            return False
         if self.link and self.ready:
             self.seq+=1
             if action in ('rx17','out','keep','bulk'):self.pending[self.seq]=action
@@ -412,6 +421,7 @@ class Studio(QWidget):
                 self.pending.pop(self.seq,None);self.note.setText('Очередь занята');return False
             return True
     def pull(self):
+        if self.board.busy():return
         self.capture=True;self.deadline=time.monotonic()+4;self.send('bulk' if self.fast else 'capture')
         self.note.setText('Запрос остановленного кадра…')
     def record(self):
@@ -446,6 +456,7 @@ class Studio(QWidget):
         t=m['t']
         stamp=time.strftime('%H:%M:%S',time.localtime(ts))+f'.{int(ts*1000)%1000:03d}'
         self.last_rx=time.monotonic()
+        if t=='hello' and self.ready:self.board.interrupt('Повторная инициализация USB')
         if self.link and t in ('hello','screen','ctl','state','ack'):
             internal=t=='ack' and m.get('id') in self.panel.req
             self.panel.accept(m)
@@ -516,7 +527,8 @@ class Studio(QWidget):
             if t=='ack' and not m.get('ok') and self.capture:
                 self.capture=None;self.note.setText('Отказ прибора. Для снимка нажмите STOP.')
     def tick(self):
-        self.service();self.panel.service()
+        self.service()
+        if not self.board.busy():self.panel.service()
         changed=False
         if self.mode=='demo':
             self.i+=1

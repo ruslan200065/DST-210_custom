@@ -32,7 +32,7 @@ py -3.11 -m venv .venv
 
 The build compiles decode19.cpp into rx19.dll and bundles it into the EXE. Для запуска из исходников сначала соберите rx19.dll командой g++ из build.ps1.
 
-Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовые файлы / Outputs — `studio/dist/RusXrayStudio14.exe` + `studio/dist/RusXrayMCP.exe`.
+Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовые файлы / Outputs — `studio/dist/RusXrayStudio15.exe` + `studio/dist/RusXrayMCP.exe`.
 
 | Test | Coverage · Проверка |
 | --- | --- |
@@ -41,6 +41,7 @@ Run from source with `python studio.py`. Запуск из исходников 
 | `test12.py` | Mock LCD, keys, settings and screenshots · Экран, кнопки, параметры и снимки интерфейса |
 | `test19.py` | 17 decoder profiles, CAN rates, CRC, partial frames, OBD-II · 17 профилей, скорости CAN, CRC, обрезанные кадры, OBD-II |
 | `test_ctl.py` | Actual C++ control handler with peripheral stubs · Обработчик команд C++ с имитацией периферии |
+| test_board.py | Journal, tolerances, demo, retry and report · Журнал, допуски, демо, повтор и отчёт |
 | test_mcp.py | MCP stdio round-trip, synthetic signals, images and USB stubs · Разрешения MCP, графики и имитация USB |
 
 The MCP test needs permission to create a per-user Windows named pipe. It uses a temporary session directory and never opens a physical COM port. Тест MCP создаёт локальный именованный канал во временной сессии, без подключения к COM-порту.

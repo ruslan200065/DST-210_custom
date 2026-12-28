@@ -134,6 +134,7 @@ class Bridge(QDialog):
         except ValueError as e:self.audit(str(e))
 
     def permission(self,flag):
+        if not flag and self.w.mode=='usb':self.w.board.interrupt('Разрешение управления отозвано')
         self.audit('Управление разрешено' if flag else 'Управление выключено')
         self.refresh()
 
@@ -155,6 +156,7 @@ class Bridge(QDialog):
                 self.audit(str(e))
                 self.enable.setChecked(False)
         else:
+            if not self.w.board.training:self.w.board.interrupt('MCP отключён')
             self.server.close()
             self.timer.stop()
             self.control.setChecked(False)
@@ -189,7 +191,7 @@ class Bridge(QDialog):
 
     def reply(self,c,**data):
         if c not in self.clients:return
-        msg=json.dumps(dict(source=self.w.mode,**data),ensure_ascii=False,allow_nan=False)
+        msg=json.dumps(dict(data,source=self.w.mode),ensure_ascii=False,allow_nan=False)
         c.write(msg.encode()+b'\n')
         c.disconnectFromServer()
 
@@ -215,12 +217,14 @@ class Bridge(QDialog):
         self.last_id=f'{self.session}-{self.serial}'
         self.frames[self.last_id]=(ts,m)
         if len(self.frames)>64:self.frames.pop(next(iter(self.frames)))
+        self.w.board.observe(ts,m)
         if self.pending and self.pending['tool']=='fetch_stopped' and m.get('kind')=='full':
             self.pending['result']=self.scope(self.last_id)[0]
             self.check()
 
     def observe(self,ts,m):
         t=m['t']
+        if t!='wave':self.w.board.observe(ts,m)
         if t=='state':self.state=m
         if t=='meter':self.meter=(ts,m)
         key={'frame':'bus','bytes':'uart','trigger':'events','insp':'events'}.get(t)
@@ -264,6 +268,8 @@ class Bridge(QDialog):
 
     def scope(self,fid):
         fid=fid or self.last_id
+        if fid in self.w.board.evidence and self.w.board.owner==self.session:
+            self.pinned[fid]=self.w.board.evidence[fid]
         if fid not in self.frames and fid not in self.pinned:
             raise ValueError('Нет такого кадра. Получите новый кадр осциллографа.')
         # Model calls can span many seconds while RX17 keeps streaming.
@@ -304,9 +310,18 @@ class Bridge(QDialog):
 
     def dispatch(self,c,tool,a):
         w=self.w
+        if tool.startswith('board_'):
+            if w.board.j and w.board.owner!=self.session:
+                raise ValueError('Журнал предыдущего источника. Сохраните его и начните новую проверку.')
+            return w.board.dispatch(tool,a)
+        if w.board.j and w.board.j.stage in ('waiting','retry') and tool in WRITE:
+            raise ValueError('Подтвердите или пропустите шаг проверки в Studio')
+        if w.board.busy() and tool in (*WRITE,'fetch_stopped','device_screen','scope_settings'):
+            raise ValueError('Дождитесь окончания замера')
         if tool=='status':
             if self.last_id:self.scope(self.last_id)
-            return dict(studio='1.4',firmware=w.firmware if w.ready else None,control=self.control.isChecked(),
+            return dict(studio='1.5',board_session=w.board.j.info['session'] if w.board.j and w.board.owner==self.session else None,
+                        firmware=w.firmware if w.ready else None,control=self.control.isChecked(),
                         state=self.state,latest_frame=self.last_id or None,
                         frame_age_s=self.age(self.frames[self.last_id][0]) if self.last_id else None,
                         meter_age_s=self.age(self.meter[0]) if self.meter else None,

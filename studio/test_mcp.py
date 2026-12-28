@@ -33,7 +33,7 @@ async def run(root):
     async def pump():
         while True:
             app.processEvents()
-            await asyncio.sleep(.005)
+            await asyncio.sleep(.025)
     task=asyncio.create_task(pump())
     cmd=json.loads(config(False))['mcpServers']['rusxray']
     if len(sys.argv)>1:cmd=dict(command=str(Path(sys.argv[1]).resolve()),args=[])
@@ -139,11 +139,92 @@ async def run(root):
             assert (await pending)['capture']=='full'
             msg('meter',pos=1,num=False,lcd='OL',unit='V')
             assert not (await call('read_meter'))['numeric']
+            # The MCP client can propose a point but cannot confirm physical placement.
+            b.control.setChecked(False)
+            plan=dict(board='Контроллер',symptom='Не запускается',ground='GND',source='usb')
+            await call('board_start',fail=True,**plan)
+            b.control.setChecked(True)
+            sid=(await call('board_start',**plan))['session']
+            common=dict(session=sid,after_step=0,point='TP1',reason='Проверить 5 В',
+                        metric='dc_v',low=4.75,high=5.25)
+            wizard=w.board
+            assert (await call('board_step',**common))['phase']=='waiting'
+            assert q.empty()
+            await call('board_step',fail=True,**common)
+            await call('board_finish',session=sid,after_step=0,hypotheses=[],fail=True)
+            async def begin_step(mode):
+                wizard.confirm.click()
+                req=q.get_nowait()
+                assert req['do']=='app' and req['to']==mode
+                msg('ack',id=req['id']+99,ok=True)
+                assert q.empty()
+                msg('ack',id=req['id'],ok=True)
+                r=q.get_nowait()
+                assert r['do']=='get'
+                msg('state',app='dmm' if mode=='dmm' else 'logger',view=mode)
+                msg('ack',id=r['id'],ok=True)
+            await begin_step('dmm')
+            def voltage(mv,ac='DC'):
+                msg('meter',pos=2,unit='mV',count=mv,num=True,dp=0,ac=ac)
+            voltage(13000)
+            assert not wizard.values
+            await asyncio.sleep(.27)
+            voltage(5000,'AC')
+            assert wizard.j.stage=='retry'
+            await begin_step('dmm')
+            await asyncio.sleep(.27)
+            await call('set_mode',mode='scope',fail=True)
+            for x in (4998,4999,5000,5001,5002):
+                voltage(x)
+                await asyncio.sleep(.025)
+            snap=await call('board_status',session=sid)
+            assert snap['phase']=='ready' and snap['history'][0]['value']==5,(snap,wizard.values)
+            await call('board_step',fail=True,**common)
+            common.update(after_step=1,point='TP2',reference=1,delta_min=-.1,delta_max=.1)
+            await call('board_step',**common)
+            await begin_step('dmm')
+            await asyncio.sleep(.27)
+            for x in range(4518,4523):
+                voltage(x)
+                await asyncio.sleep(.025)
+            assert wizard.j.steps[1]['result']=='fail' and not wizard.j.steps[1]['delta_ok']
+            await call('board_step',session=sid,after_step=2,point='TP3',metric='ripple_vpp',
+                       reason='Пульсации выхода',low=0,high=.08,range_index=5)
+            await begin_step('scope')
+            req=q.get_nowait()
+            assert req['do']=='ctl' and req['op']==5 and req['dc']==0 and req['r']==5
+            ctl.update({k:v for k,v in req.items() if k in ctl})
+            msg('ctl',id=req['id'],**ctl)
+            assert wizard.j.stage=='setup'
+            msg('ack',id=req['id'],ok=True)
+            assert wizard.j.stage=='sampling'
+            await asyncio.sleep(.27)
+            for n in range(5):
+                m=next(demo(n))
+                m.update(src='scope',coupling='ac',range=5,perVolt=800)
+                w.accept(time.time(),m)
+                await asyncio.sleep(.025)
+            snap=await call('board_status',session=sid)
+            fid=snap['history'][2]['frame_id']
+            for i in range(90):w.accept(time.time(),next(demo(i)))
+            assert (await call('read_scope',frame_id=fid))['frame_id']==fid
+            h=dict(steps=[1,2],cause='Падение на разъёме',verify='Сравнить без нагрузки')
+            await call('board_finish',session=sid,after_step=3,hypotheses=[dict(h,steps=[8])],fail=True)
+            result=await call('board_finish',session=sid,after_step=3,hypotheses=[h])
+            assert result['phase']=='complete' and 'разъёме' in result['report'] and '-0.48' in result['report']
+            wizard.erase()
+            sid=(await call('board_start',**plan))['session']
+            await call('board_step',session=sid,after_step=0,point='TP4',metric='mean_v',reason='Повтор',low=3,high=3.6)
+            wizard.confirm.click()
+            req=q.get_nowait()
+            b.control.setChecked(False)
+            msg('ack',id=req['id'],ok=True)
+            assert wizard.j.stage=='interrupted' and q.empty()
             w.link=None
             w.end()
             await call('status',fail=True)
             assert not b.control.isChecked()
-            print('PASS 12 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
+            print('PASS guided inspection and 16 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
     finally:
         w.link=None
         w.close()

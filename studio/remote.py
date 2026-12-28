@@ -114,7 +114,7 @@ class Panel(QWidget):
         for b in self.actions:b.setEnabled(not self.dirty or b.text()=="STOP")
     def request(self,cmd,**kw):
         if not self.win.ready:return
-        self.win.send(cmd,**kw)
+        if not self.win.send(cmd,**kw):return
         self.req[self.win.seq]=cmd
         if len(self.req)>40:self.req.pop(min(self.req))
     def openapp(self,name):
