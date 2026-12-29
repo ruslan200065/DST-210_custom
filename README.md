@@ -11,7 +11,7 @@
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
+**[Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
 
 </div>
 
@@ -34,8 +34,8 @@ Both images contain the same RusXray 2.2 beta 2. Choose **one** file for a DST-2
 
 | Firmware | Factory menu |
 |---|---|
-| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | All original languages remain available, including Russian in slot three. |
-| [Русский + · RU_PLUS](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS.bin) | Select the first language entry for 97 Russian text replacements in place of Chinese. Factory Russian remains in slot three. |
+| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | Original languages and font bitmaps are unchanged. |
+| [Русский + · RU_PLUS_R2](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin) | Select the first language entry for 97 Russian text replacements in place of Chinese. R2 aligns 109 shared Cyrillic glyphs across four font sizes. |
 
 Your language selection stays unchanged. Embedded artwork is preserved. Cyrillic rendering and label widths still need verification on a physical display.
 

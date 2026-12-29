@@ -11,7 +11,7 @@
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
+**[Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
 
 </div>
 
@@ -34,8 +34,8 @@
 
 | Прошивка | Что изменится в штатном меню |
 |---|---|
-| [Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | Все языки сохранены. Заводской русский доступен третьим пунктом. |
-| [Русский + · RU_PLUS](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS.bin) | В настройках языка выберите первый пункт вместо китайского. Заменены 97 текстовых позиций. Заводской русский остался третьим. |
+| [Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | Все языки сохранены. Шрифты FNIRSI не меняются. |
+| [Русский + · RU_PLUS_R2](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin) | В настройках языка выберите первый пункт вместо китайского. Заменены 97 текстовых позиций. В R2 выровнены 109 знаков общей кириллической гарнитуры в четырёх размерах. |
 
 Выбранный язык не меняется автоматически. Встроенные изображения сохранены. Кириллицу и ширину надписей на самом дисплее ещё предстоит проверить.
 

@@ -17,8 +17,8 @@ which its Reset_Handler jumps to __main now points at the tester's way in
 gets from here, unless RUN is held at power-on. The tester is placed where it
 was linked (0x08075000), after the application, 0xFF in between.
 
-With --stock-ru, an exact V0.2.0 image is required. Only slot 1 string
-pointers change, with new strings in the gap before RusXray.
+With --stock-ru, an exact V0.2.0 image is required. Updates slot 1 strings and shared
+Cyrillic bitmaps. New text fits in the gap before RusXray.
 Nothing is written to the unit. Going back: the FNIRSI file as it came, the
 same way.
 """
@@ -181,7 +181,7 @@ def main(argv):
     if russian:
         from stock_ru import localize
 
-        name = os.path.splitext(name)[0] + "_RU_PLUS.bin"
+        name = os.path.splitext(name)[0] + "_RU_PLUS_R2.bin"
         img, info = build(localize(app), tester)
     else:
         img, info = build(app, tester)

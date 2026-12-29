@@ -4,7 +4,7 @@
 
 Выберите один BIN. Оба содержат FNIRSI V0.2.0 и RusXray. Обычное включение запускает FNIRSI, включение с зажатой RUN запускает RusXray. Сохраните исходный ZIP FNIRSI для возврата. Сборка экспериментальная, на приборе не проверена.
 
-* **RU_PLUS.bin** — в штатных настройках языка выберите первый пункт «Русский +». Заменены 97 указателей на подписи и сообщения, в том числе для мультиметра, осциллографа и генератора. Штатный русский остался третьим. Выбранный язык принудительно не меняется. Рисунки с текстом не изменялись. Проверьте кириллицу, переносы, единицы и предупреждения на самом дисплее. Если они нечитаемы, вернитесь к штатному языку или обычному BIN.
+* **RU_PLUS_R2.bin** — в штатных настройках языка выберите первый пункт «Русский +». Заменены 97 указателей на подписи и сообщения, в том числе для мультиметра, осциллографа и генератора. В R2 выровнены 109 кириллических знаков в четырёх размерах. Выбранный язык принудительно не меняется. Рисунки с текстом не изменялись. Проверьте кириллицу, переносы, единицы и предупреждения на самом дисплее. Если они нечитаемы, вернитесь к штатному языку или обычному BIN.
 * **Обычный BIN** — исходные языки FNIRSI. Для возврата к заводской прошивке без RusXray нужен оригинальный BIN из ZIP производителя.
 
 Для обновления отключите щупы и выход генератора. Войдите в загрузчик через MODE при включении. Скопируйте один выбранный BIN в Upgrade file. Не прерывайте запись. Файл .pio/build/flash_210/firmware.bin отдельно на прибор не копируют.
@@ -17,7 +17,7 @@
 * Studio separates serial transport, calibration and capture, chart painting and demonstration data. The last three sets of calibrated samples and spectra are cached read-only by payload, count, sampling rate, scale and zero. The display, MCP and analysis share the FFT. No amplitude threshold was added.
 * Studio tries to turn off a remotely activated output on exit from the serial loop while the port remains open. A lost connection can prevent delivery. Verify output state on the instrument.
 * MCP and Studio use common mode and protocol lists. The firmware mode test checks the allowed subset. The MCP tests use a simulated device.
-* Both combined images require a 1 MB DST-210. Normal boot selects FNIRSI. Hold RUN at startup for RusXray. The optional RU_PLUS build replaces the first language slot with Russian text. Factory Russian remains in slot three. Embedded artwork is unchanged. Hardware, font rendering and label widths are unverified. Keep the original FNIRSI update for recovery.
+* Both combined images require a 1 MB DST-210. Normal boot selects FNIRSI. Hold RUN at startup for RusXray. The optional RU_PLUS_R2 build replaces the first language slot with Russian text. R2 aligns 109 shared Cyrillic glyphs across four font sizes. Embedded artwork is unchanged. Hardware, font rendering and label widths are unverified. Keep the original FNIRSI update for recovery.
 
 ## Rebuild
 
@@ -33,4 +33,4 @@ Set-Location studio
 ./build.ps1
 ```
 
-The stock test reconstructs the original bytes, checks all 97 pointers, rejects modified inputs and verifies boot addresses, padding, size and CRC32 for both images. Studio tests require MinGW g++ and local Windows named pipes. The source archive excludes the vendor image.
+The stock test reconstructs the original bytes, checks 109 glyphs and all 97 pointers, rejects modified inputs and verifies boot addresses, padding, size and CRC32 for both images. Studio tests require MinGW g++ and local Windows named pipes. The source archive excludes the vendor image.

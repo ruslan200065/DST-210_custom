@@ -6,6 +6,7 @@ import zlib
 from pathlib import Path
 
 from make_update import APP_BASE, build, find_main, read_fnirsi, read_tester
+from stock_font import FONTS, glyphs
 from stock_ru import LIMIT, encoded, entries, localize
 
 
@@ -23,6 +24,31 @@ def check(original, tester):
         at = word(translated, pos) - APP_BASE
         assert at >= len(original) and translated.startswith(encoded(label), at)
         restored[pos : pos + 4] = original[pos : pos + 4]
+    counts = {h: 0 for h in FONTS}
+    for h, pos, stride in glyphs():
+        c = original[pos : pos + 2].decode()
+        if not "А" <= c <= "я":
+            continue
+        counts[h] += 1
+        data = translated[pos + 2 : pos + stride]
+        assert len(data) == stride - 2
+        rows = [y for y in range(h) if any(data[y::h])]
+        _, _, ascii_at, top, base, cap = FONTS[h]
+        n = 1 if h <= 16 else 2
+        for char, start in [("o", top), ("A", cap)]:
+            p = ascii_at + (ord(char) - 32) * (h if n == 1 else 48)
+            ref = [y for y in range(h) if any(original[p + n * y : p + n * (y + 1)])]
+            assert (min(ref), max(ref)) == (start, base)
+        if c.isupper():
+            assert min(rows) == cap
+        elif c in "йбф":
+            assert min(rows) < top
+        else:
+            assert min(rows) == top, (h, c, rows)
+        assert base in rows
+        assert max(rows) == (h - 1 if c == "ф" else base + 2 if c in "дщц" else base)
+        restored[pos + 2 : pos + stride] = original[pos + 2 : pos + stride]
+    assert counts == {12: 30, 16: 30, 20: 27, 24: 22}
     assert restored == original
     for invalid in [original[:-1], bytes([original[0] ^ 1]) + original[1:]]:
         try:
@@ -48,7 +74,7 @@ def check(original, tester):
         code[image : image + 8] = b"\xff" * 8
         assert code == tester
     print(
-        "PASS 97 pointers, exact stock restoration, SHA guard, dual boot, padding, length and CRC32"
+        "PASS 109 glyphs, 97 pointers, exact stock restoration, SHA guard, dual boot, padding, length and CRC32"
     )
 
 

@@ -3,17 +3,19 @@
 import hashlib
 import struct
 
+from stock_font import align_font
+
 STOCK_SHA = "0d8caf0456bfae53072599266cf0cf968173ca355411f9f44772d5bddb5a48da"
 APP_BASE = 0x08007000
 LIMIT = 0x08075000
 # File offsets to the first Chinese pointer of each audited resource group.
-# All other languages (including factory Russian in slot 3) stay intact.
+# Other language pointers are preserved. Cyrillic bitmap shapes are shared.
 GROUPS = {
     0x9B58: ("Внимание",),
     0x9B78: ("Сброс отменит все изменения настроек!",),
     0x9B98: ("Назад",),
     0x9BD8: ("Ночь", "день"),
-    0x9CB8: ("Батарея разряжена!",),
+    0x9CB8: ("Низкий заряд!",),
     0x9CD8: ("Скоро выключение",),
     0x9F88: ("удалить?",),
     0x9FA8: ("Подтвердить",),
@@ -98,13 +100,13 @@ GROUPS = {
         "Сигнал DC",
         "Мультитон",
         "Импульс sinc",
-        "Лоренц",
+        "лоренц",
     ),
     0x3C2F8: ("Настройки",),
 }
 # FNIRSI uses a reduced Cyrillic alphabet and shared Latin glyphs.
 LOOKALIKES = str.maketrans("АВЕКМНОРСТХаеорсух", "ABEKMHOPCTXaeopcyx")
-GLYPHS = set("АБГИЛОПЧЯабвгдежзийклмнопрстуфхцчшщыьюя")
+GLYPHS = set("АГИЛОПЧЯабвгдежзийклмнопрстуфхцчшщыьюя")
 
 
 def encoded(label):
@@ -125,6 +127,7 @@ def localize(stock):
     if hashlib.sha256(stock).hexdigest() != STOCK_SHA:
         raise ValueError("Russian overlay requires the original APP_DST-210_V0.2.0_261104.bin")
     output = bytearray(stock)
+    align_font(stock, output)
     strings = {}
     seen = set()
     for pos, label in entries():
