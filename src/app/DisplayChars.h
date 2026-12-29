@@ -5,16 +5,19 @@
 #include "Theme.h"
 
 // The text view: 52 characters a line, 19 lines on the screen, 11 px each.
-#define CHARS_PER_LINE   52
-#define CHARS_VIS_LINES  18
-#define CHARS_LINE_H     11
+#define CHARS_PER_LINE 52
+#define CHARS_VIS_LINES 18
+#define CHARS_LINE_H 11
 
 // buf[0..len) is what has been received; `line` counts from its start.
 void displayCharsLine(Lcd& tft, const char* buf, int len, int line, int y);
 void displayChars(Lcd& tft, const char* buf, int len, int firstLine);
 
 // Where the line rested before buf[at], and for how long.
-struct CharsGap { int at; uint32_t ms; };
+struct CharsGap {
+    int at;
+    uint32_t ms;
+};
 
 // The tester's text view, since v0.18: a line for each message (after LF, or
 // where the line rested), wrapped at 52, the last that fit. CR and LF in a

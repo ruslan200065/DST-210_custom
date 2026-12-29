@@ -24,10 +24,10 @@ const uint32_t SAMPLE_HZ = 2000000;
 typedef const uint16_t* (*Source)(uint16_t& n);
 
 void enter(Lcd& tft, Source src, uint32_t sampleHz);
-void hint(uint32_t baud);               // the speed found elsewhere (the inspector), until the tester has one
-void restart(Lcd& tft);           // forget the figures, start again
-void poll(Lcd& tft);              // take what has come in; redraw now and then
+void hint(uint32_t baud); // the speed found elsewhere (the inspector), until the tester has one
+void restart(Lcd& tft);   // forget the figures, start again
+void poll(Lcd& tft);      // take what has come in; redraw now and then
 void draw(Lcd& tft);
 
-}
+} // namespace Health
 #endif

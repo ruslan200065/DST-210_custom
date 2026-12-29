@@ -15,17 +15,17 @@
 namespace ScopeDc {
 
 struct Value {
-    uint32_t seq;       // counts the readings; 0: none since begin()
-    int32_t  uv;        // the mean, in microvolts at the probe tip
-    uint8_t  range;     // the range it was read on (Frontend, 5..9)
-    bool     clipped;   // the converter was at an end: the value is not the voltage
+    uint32_t seq;  // counts the readings; 0: none since begin()
+    int32_t uv;    // the mean, in microvolts at the probe tip
+    uint8_t range; // the range it was read on (Frontend, 5..9)
+    bool clipped;  // the converter was at an end: the value is not the voltage
 };
 
 void begin();
 void end();
-void poll();            // every turn of the main loop
+void poll(); // every turn of the main loop
 const Value& value();
-uint8_t range();        // the range in force
+uint8_t range(); // the range in force
 
-}
+} // namespace ScopeDc
 #endif

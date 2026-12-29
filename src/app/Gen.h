@@ -15,5 +15,5 @@ void apply();
 void sweep(uint32_t hz);
 void pulse(uint32_t hz);
 
-}
+} // namespace Gen
 #endif

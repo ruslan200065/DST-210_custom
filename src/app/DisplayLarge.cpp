@@ -1,11 +1,11 @@
 #include "DisplayLarge.h"
 #include <string.h>
 
-#define SCREEN_W   320
-#define PER_ROW    16           // characters in a row
-#define CELL_W     18           // ... and the width each one takes
+#define SCREEN_W 320
+#define PER_ROW 16 // characters in a row
+#define CELL_W 18  // ... and the width each one takes
 
-static char lastShown[32];      // the 32 characters drawn last
+static char lastShown[32]; // the 32 characters drawn last
 
 // A row of 16 characters at size 3, CR and LF as D and A on green.
 static void drawCharRow(Lcd& tft, const char* buf, int len, int start, int y) {
@@ -44,7 +44,8 @@ static void drawHexRow(Lcd& tft, const char* buf, int len, int start, int y) {
         tft.setCursor(x0 + i * CELL_W + (CELL_W - 12) / 2, y);
         if (idx < len) {
             uint8_t c = (uint8_t)buf[idx];
-            if (c < 0x10) tft.print('0');
+            if (c < 0x10)
+                tft.print('0');
             tft.print(c, HEX);
         } else {
             tft.print("  ");
@@ -53,19 +54,22 @@ static void drawHexRow(Lcd& tft, const char* buf, int len, int start, int y) {
 }
 
 void displayLarge(Lcd& tft, const char* buf, int len, int start) {
-    tft.setTextSize(1);tft.setTextColor(TH.trace,TH.bg);
-    tft.setCursor(14,25);tft.print("\317\316\322\316\312  /  ASCII + HEX");
-    tft.setCursor(14,151);tft.print("\317\316\321\313\305\304\315\310\305 \317\337\322\334 \301\300\311\322");
-    tft.drawFastHLine(14,141,292,TH.line);
+    tft.setTextSize(1);
+    tft.setTextColor(TH.trace, TH.bg);
+    tft.setCursor(14, 25);
+    tft.print("\317\316\322\316\312  /  ASCII + HEX");
+    tft.setCursor(14, 151);
+    tft.print("\317\316\321\313\305\304\315\310\305 \317\337\322\334 \301\300\311\322");
+    tft.drawFastHLine(14, 141, 292, TH.line);
     const int yChars1 = 40;
-    const int yHex1   = yChars1 + 30;
+    const int yHex1 = yChars1 + 30;
     const int yChars2 = yHex1 + 12 + 5;
-    const int yHex2   = yChars2 + 30;
+    const int yHex2 = yChars2 + 30;
 
-    drawCharRow(tft, buf, len, start,      yChars1);
-    drawHexRow (tft, buf, len, start,      yHex1);
+    drawCharRow(tft, buf, len, start, yChars1);
+    drawHexRow(tft, buf, len, start, yHex1);
     drawCharRow(tft, buf, len, start + 16, yChars2);
-    drawHexRow (tft, buf, len, start + 16, yHex2);
+    drawHexRow(tft, buf, len, start + 16, yHex2);
     displayLargeSuffix(tft, buf, len, 180);
 }
 
@@ -87,13 +91,14 @@ void displayLargeSuffix(Lcd& tft, const char* buf, int len, int y) {
         int x = x0 + i * boxW;
         // cleared as wide as the widest box (CR, LF)
         tft.fillRect(x - OUT, y - OUT, 48 + 2 * BORDER + GAP, 32 + GAP + 2 * BORDER, TH.bg);
-        if (idx < 0) continue;                      // nothing received there yet
+        if (idx < 0)
+            continue; // nothing received there yet
         char c = buf[idx];
         tft.setCursor(x, y);
         int cells = (c == '\r' || c == '\n') ? 2 : 1;
-        int innerW = 24 * cells + GAP, innerH = 32 + GAP;   // GAP before, the cell brings the rest
+        int innerW = 24 * cells + GAP, innerH = 32 + GAP; // GAP before, the cell brings the rest
         uint16_t fill = (cells == 2) ? TH.ok : TH.bg;
-        tft.fillRoundRect(x - OUT, y - OUT, innerW + 2 * BORDER, innerH + 2 * BORDER,4,TH.trace);
+        tft.fillRoundRect(x - OUT, y - OUT, innerW + 2 * BORDER, innerH + 2 * BORDER, 4, TH.trace);
         tft.fillRect(x - GAP, y - GAP, innerW, innerH, fill);
         if (cells == 2) {
             tft.setTextColor(TH.bg, TH.ok);
@@ -109,8 +114,10 @@ void displayLargeSuffix(Lcd& tft, const char* buf, int len, int y) {
 
 bool largeBufferChanged(const char* buf, int len, int start) {
     char now[32] = {0};
-    for (int i = start, j = 0; i < len && j < 32; i++, j++) now[j] = buf[i];
-    if (!memcmp(now, lastShown, 32)) return false;
+    for (int i = start, j = 0; i < len && j < 32; i++, j++)
+        now[j] = buf[i];
+    if (!memcmp(now, lastShown, 32))
+        return false;
     memcpy(lastShown, now, 32);
     return true;
 }

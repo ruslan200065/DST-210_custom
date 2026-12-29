@@ -21,38 +21,48 @@ void (*volatile fault_show)(void) = 0;
 // which is erased only when it is full or not yet ours. A start begins with
 // step 1 (BootStub.S, before the RAM is set up: no globals here). Read with
 // "peek" (tools/boot_crumbs.py).
-#define LOG_PAGE  0x080FF000u
+#define LOG_PAGE 0x080FF000u
 #define LOG_HALFS 1024u
 extern "C" __attribute__((noinline)) void crumb(uint16_t n) {
     volatile uint32_t& unlock2 = *(volatile uint32_t*)0x40022044u;
-    volatile uint32_t& sts2    = *(volatile uint32_t*)0x4002204Cu;
-    volatile uint32_t& ctrl2   = *(volatile uint32_t*)0x40022050u;
-    volatile uint32_t& addr2   = *(volatile uint32_t*)0x40022054u;
+    volatile uint32_t& sts2 = *(volatile uint32_t*)0x4002204Cu;
+    volatile uint32_t& ctrl2 = *(volatile uint32_t*)0x40022050u;
+    volatile uint32_t& addr2 = *(volatile uint32_t*)0x40022054u;
     volatile uint16_t* log = (volatile uint16_t*)LOG_PAGE;
     uint32_t at = 1;
-    if (log[0] == 0xB007) { while (at < LOG_HALFS && log[at] != 0xFFFF) at++; }
-    if (ctrl2 & 0x80u) { unlock2 = 0x45670123u; unlock2 = 0xCDEF89ABu; }
-    if (ctrl2 & 0x80u) return;
+    if (log[0] == 0xB007) {
+        while (at < LOG_HALFS && log[at] != 0xFFFF)
+            at++;
+    }
+    if (ctrl2 & 0x80u) {
+        unlock2 = 0x45670123u;
+        unlock2 = 0xCDEF89ABu;
+    }
+    if (ctrl2 & 0x80u)
+        return;
     sts2 = 0x34u;
-    if (log[0] != 0xB007 || at >= LOG_HALFS) {          // erase, then the mark
+    if (log[0] != 0xB007 || at >= LOG_HALFS) { // erase, then the mark
         ctrl2 = 0x02u;
         addr2 = LOG_PAGE;
         ctrl2 = 0x42u;
-        for (uint32_t k = 0; (sts2 & 1u) && k < 20000000u; k++) IWDG->KR = 0xAAAA;
+        for (uint32_t k = 0; (sts2 & 1u) && k < 20000000u; k++)
+            IWDG->KR = 0xAAAA;
         ctrl2 = 0;
         sts2 = 0x34u;
         ctrl2 = 0x01u;
         log[0] = 0xB007;
-        for (uint32_t k = 0; (sts2 & 1u) && k < 200000u; k++) {}
+        for (uint32_t k = 0; (sts2 & 1u) && k < 200000u; k++) {
+        }
         ctrl2 = 0;
         at = 1;
     }
     ctrl2 = 0x01u;
     log[at] = n;
-    for (uint32_t k = 0; (sts2 & 1u) && k < 200000u; k++) {}
+    for (uint32_t k = 0; (sts2 & 1u) && k < 200000u; k++) {
+    }
     ctrl2 = 0;
     sts2 = 0x34u;
-    ctrl2 = 0x80u;                                      // locked again
+    ctrl2 = 0x80u; // locked again
 }
 #endif
 
@@ -88,7 +98,7 @@ void stage(uint32_t n) {
     crumb((uint16_t)n);
 #endif
     if (n == stop_at) {
-        probe.magic = 0x504F5453;   // "STOP"
+        probe.magic = 0x504F5453; // "STOP"
         for (;;) {
             IWDG->KR = 0xAAAA;
             probe.loops++;
@@ -106,12 +116,11 @@ extern "C" void yield(void) {
 // Replaces the core's endless loop: keeps the watchdog fed, so that a fault
 // leaves the unit running and SWD alive, and records where it happened.
 extern "C" __attribute__((naked)) void HardFault_Handler(void) {
-    __asm volatile(
-        "tst lr, #4      \n"
-        "ite eq          \n"
-        "mrseq r0, msp   \n"
-        "mrsne r0, psp   \n"
-        "b hard_fault_c  \n");
+    __asm volatile("tst lr, #4      \n"
+                   "ite eq          \n"
+                   "mrseq r0, msp   \n"
+                   "mrsne r0, psp   \n"
+                   "b hard_fault_c  \n");
 }
 
 // From flash (no RAM_RUN), where there is no debugger to read `probe`, the
@@ -119,20 +128,22 @@ extern "C" __attribute__((naked)) void HardFault_Handler(void) {
 // until the power key is held for two seconds. (It used to reset, and a reset
 // switches the unit off: v0.17 did that at start and nothing could be seen,
 // 2026-10-26.)
-extern "C" __attribute__((used)) void hard_fault_c(uint32_t *frame) {
+extern "C" __attribute__((used)) void hard_fault_c(uint32_t* frame) {
     probe.fault[0] = SCB->CFSR;
     probe.fault[1] = SCB->HFSR;
     probe.fault[2] = SCB->BFAR;
     probe.fault[3] = SCB->MMFAR;
     probe.fault[4] = frame[6];
-    probe.magic = 0x544C5546;   // "FULT"
+    probe.magic = 0x544C5546; // "FULT"
 #ifdef RAM_RUN
-    for (;;) IWDG->KR = 0xAAAA;
+    for (;;)
+        IWDG->KR = 0xAAAA;
 #else
     IWDG->KR = 0xAAAA;
     void (*show)(void) = fault_show;
-    fault_show = 0;                     // a fault while showing it: not again
-    if (show) show();
+    fault_show = 0; // a fault while showing it: not again
+    if (show)
+        show();
     // The power key (DST-210 PA6, DSO-510 PD2), active low, held: off (the
     // hold, PA3 / PD3, low), and once it has
     // been let go a reset, so that the bootloader leaves the unit off and the
@@ -143,20 +154,32 @@ extern "C" __attribute__((used)) void hard_fault_c(uint32_t *frame) {
     for (;;) {
         IWDG->KR = 0xAAAA;
 #if defined(BOARD_210)
-        bool down = !(GPIOA->IDR & (1u << 6));     // PA6: the power key
+        bool down = !(GPIOA->IDR & (1u << 6)); // PA6: the power key
 #else
-        bool down = !(GPIOD->IDR & (1u << 2));     // PD2: the power key
+        bool down = !(GPIOD->IDR & (1u << 2)); // PD2: the power key
 #endif
         if (!off) {
 #if defined(BOARD_210)
-            if (down) { if (++held > 20000000u) { GPIOA->BRR = 1u << 3; off = true; } }
+            if (down) {
+                if (++held > 20000000u) {
+                    GPIOA->BRR = 1u << 3;
+                    off = true;
+                }
+            }
 #else
-            if (down) { if (++held > 20000000u) { GPIOD->BRR = 1u << 3; off = true; } }
+            if (down) {
+                if (++held > 20000000u) {
+                    GPIOD->BRR = 1u << 3;
+                    off = true;
+                }
+            }
 #endif
-            else held = 0;
+            else
+                held = 0;
         } else {
             up = down ? 0 : up + 1;
-            if (up > 2000000u) NVIC_SystemReset();
+            if (up > 2000000u)
+                NVIC_SystemReset();
         }
     }
 #endif
@@ -178,8 +201,10 @@ extern "C" __attribute__((used)) void hard_fault_c(uint32_t *frame) {
 // and 5 the core is left on the HSI (8 MHz).
 static bool waitFor(volatile uint32_t& reg, uint32_t mask, uint32_t want) {
     for (uint32_t n = 0; n < 4000000u; n++) {
-        if ((reg & mask) == want) return true;
-        if (!(n & 0xFFFF)) IWDG->KR = 0xAAAA;
+        if ((reg & mask) == want)
+            return true;
+        if (!(n & 0xFFFF))
+            IWDG->KR = 0xAAAA;
     }
     return false;
 }
@@ -192,26 +217,35 @@ static void onHsi() {
 }
 
 uint8_t clock240() {
-    if (!(RCC->CR & RCC_CR_HSERDY)) return 1;
+    if (!(RCC->CR & RCC_CR_HSERDY))
+        return 1;
     if ((RCC->CFGR & RCC_CFGR_SWS) == RCC_CFGR_SWS_PLL) {
-        RCC->CFGR &= ~RCC_CFGR_SW;                          // back on the HSI
-        if (!waitFor(RCC->CFGR, RCC_CFGR_SWS, RCC_CFGR_SWS_HSI)) return 2;
+        RCC->CFGR &= ~RCC_CFGR_SW; // back on the HSI
+        if (!waitFor(RCC->CFGR, RCC_CFGR_SWS, RCC_CFGR_SWS_HSI))
+            return 2;
         RCC->CR &= ~RCC_CR_PLLON;
-        if (!waitFor(RCC->CR, RCC_CR_PLLRDY, 0)) return 3;
+        if (!waitFor(RCC->CR, RCC_CR_PLLRDY, 0))
+            return 3;
     }
     volatile uint32_t& misc2 = *(volatile uint32_t*)0x40021054;
-    misc2 &= ~0x3000u;                                      // HEXTDIV: crystal / 2
-    RCC->CFGR = (RCC->CFGR & ~(0x7u << 29 | 0xFu << 18 | 0x3u << 16))
-              | 1u << 31 | 3u << 29 | 0xBu << 18 | 3u << 16;
+    misc2 &= ~0x3000u; // HEXTDIV: crystal / 2
+    RCC->CFGR =
+        (RCC->CFGR & ~(0x7u << 29 | 0xFu << 18 | 0x3u << 16)) | 1u << 31 | 3u << 29 | 0xBu << 18 | 3u << 16;
     RCC->CR |= RCC_CR_PLLON;
-    if (!waitFor(RCC->CR, RCC_CR_PLLRDY, RCC_CR_PLLRDY)) { onHsi(); return 4; }
-    RCC->CFGR = (RCC->CFGR & ~(0xFu << 4 | 0x7u << 8 | 0x7u << 11))
-              | RCC_CFGR_PPRE1_DIV2 | RCC_CFGR_PPRE2_DIV2;
-    misc2 |= 0x30u;                                         // auto step on
+    if (!waitFor(RCC->CR, RCC_CR_PLLRDY, RCC_CR_PLLRDY)) {
+        onHsi();
+        return 4;
+    }
+    RCC->CFGR =
+        (RCC->CFGR & ~(0xFu << 4 | 0x7u << 8 | 0x7u << 11)) | RCC_CFGR_PPRE1_DIV2 | RCC_CFGR_PPRE2_DIV2;
+    misc2 |= 0x30u; // auto step on
     RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
     bool sw = waitFor(RCC->CFGR, RCC_CFGR_SWS, RCC_CFGR_SWS_PLL);
     misc2 &= ~0x30u;
-    if (!sw) { onHsi(); return 5; }
+    if (!sw) {
+        onHsi();
+        return 5;
+    }
     SystemCoreClock = 240000000u;
     HAL_InitTick(TICK_INT_PRIORITY);
     probe.cfgr = RCC->CFGR;
@@ -253,7 +287,8 @@ extern "C" void SystemClock_Config(void) {
     // HSI and later straight to 240 MHz. Up to v0.31 the reading of three
     // keys (the old start options) stood between the wait and the look.
     uint32_t n = 0;
-    while (!(RCC->CR & RCC_CR_HSERDY) && ++n < 200000) {}
+    while (!(RCC->CR & RCC_CR_HSERDY) && ++n < 200000) {
+    }
 #if defined(BOARD_210)
     // UP PC6, LEFT PC7, DOWN PC9: inputs with pull-up, as up to v0.31
     RCC->APB2ENR |= RCC_APB2ENR_IOPCEN;
@@ -261,21 +296,25 @@ extern "C" void SystemClock_Config(void) {
     GPIOC->CRH = (GPIOC->CRH & ~(0xFu << 4)) | (0x8u << 4);
     GPIOC->BSRR = (1u << 6) | (1u << 7) | (1u << 9);
 #endif
-    for (volatile uint32_t d = 0; d < 2000; d++) {}
-    while (!(RCC->CR & RCC_CR_HSERDY) && ++n < 2000000) {}
+    for (volatile uint32_t d = 0; d < 2000; d++) {
+    }
+    while (!(RCC->CR & RCC_CR_HSERDY) && ++n < 2000000) {
+    }
     stage(91);
 
     if (!(RCC->CR & RCC_CR_HSERDY)) {
         SystemCoreClockUpdate();
     } else {
-        RCC->CFGR = (RCC->CFGR & ~(RCC_CFGR_PLLSRC | RCC_CFGR_PLLXTPRE | RCC_CFGR_PLLMULL | RCC_CFGR_PPRE1
-                                   | 0x7u << 29))
-                  | RCC_CFGR_PLLSRC | RCC_CFGR_PLLMULL9 | RCC_CFGR_PPRE1_DIV2;
+        RCC->CFGR = (RCC->CFGR & ~(RCC_CFGR_PLLSRC | RCC_CFGR_PLLXTPRE | RCC_CFGR_PLLMULL | RCC_CFGR_PPRE1 |
+                                   0x7u << 29)) |
+                    RCC_CFGR_PLLSRC | RCC_CFGR_PLLMULL9 | RCC_CFGR_PPRE1_DIV2;
         RCC->CR |= RCC_CR_PLLON;
-        while (!(RCC->CR & RCC_CR_PLLRDY)) {}
+        while (!(RCC->CR & RCC_CR_PLLRDY)) {
+        }
         stage(92);
         RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
-        while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {}
+        while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {
+        }
         stage(93);
         probe.hse = 1;
         SystemCoreClock = 72000000u;
@@ -309,16 +348,18 @@ extern "C" void SystemClock_Config(void) {
     __enable_irq();
 }
 
-struct Key { GPIO_TypeDef *port; uint8_t bit; };
+struct Key {
+    GPIO_TypeDef* port;
+    uint8_t bit;
+};
 
 #if defined(BOARD_210)
 static const Key kKeys[9] = {
-    {GPIOB, 14}, {GPIOB, 15}, {GPIOD, 12}, {GPIOD, 13},
-    {GPIOC, 6},  {GPIOC, 7},  {GPIOC, 8},  {GPIOC, 9},
-    {GPIOA, 6},
+    {GPIOB, 14}, {GPIOB, 15}, {GPIOD, 12}, {GPIOD, 13}, {GPIOC, 6},
+    {GPIOC, 7},  {GPIOC, 8},  {GPIOC, 9},  {GPIOA, 6},
 };
 
-const char *const kKeyNames[9] = {
+const char* const kKeyNames[9] = {
     "MODE", "RUN", "AUTO", "ENTER", "UP", "LEFT", "RIGHT", "DOWN", "POWER",
 };
 
@@ -341,7 +382,7 @@ static const Key kKeys[9] = {
     {GPIOD, 13}, {GPIOB, 15}, {GPIOB, 14}, {GPIOB, 13},
 };
 
-const char *const kKeyNames[9] = {
+const char* const kKeyNames[9] = {
     "POWER", "RUN", "UP", "DOWN", "MODE", "AUTO", "RIGHT", "OK", "LEFT",
 };
 
@@ -361,7 +402,8 @@ void keysBegin() {
 uint32_t keysRead() {
     uint32_t k = 0;
     for (uint8_t i = 0; i < 9; i++) {
-        if (!(kKeys[i].port->IDR & (1u << kKeys[i].bit))) k |= 1u << i;
+        if (!(kKeys[i].port->IDR & (1u << kKeys[i].bit)))
+            k |= 1u << i;
     }
     return k;
 }

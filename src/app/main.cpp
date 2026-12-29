@@ -75,71 +75,102 @@
 
 #include "RxNav.h"
 #include "Desktop22.h"
-namespace Lab {void reportPC();void restorePC(Lcd&);}
-namespace Diagnostics {void reportPC();void restorePC(Lcd&);}
-namespace Transient {bool measuring();void reportPC();void restorePC(Lcd&);}
-namespace Bus19 {void restorePC(Lcd&);}
-namespace MeterView {void restorePC(Lcd&);}
-namespace Logger {void restorePC(Lcd&);}
-static bool pcLocal=false;
-static bool pcMode(int a){
- return a==1||a==6||a==8||a==9||(a>=22&&a<=25)||a==28||a==29||(a>=31&&a<=33);
+namespace Lab {
+void reportPC();
+void restorePC(Lcd&);
+} // namespace Lab
+namespace Diagnostics {
+void reportPC();
+void restorePC(Lcd&);
+} // namespace Diagnostics
+namespace Transient {
+bool measuring();
+void reportPC();
+void restorePC(Lcd&);
+} // namespace Transient
+namespace Bus19 {
+void restorePC(Lcd&);
+}
+namespace MeterView {
+void restorePC(Lcd&);
+}
+namespace Logger {
+void restorePC(Lcd&);
 }
 Lcd tft;
-namespace Diagnostics {void enter(Lcd&,int);void leave();void poll(Lcd&);bool recording();}
-namespace Bus19 {void enter(Lcd&,int);void leave();void poll(Lcd&);}
-namespace Lab {void enter(Lcd&,int);void leave();void poll(Lcd&);}
-namespace Transient {void enter(Lcd&,int);void leave();void poll(Lcd&);}
-namespace Response {void enter(Lcd&);void leave();void poll(Lcd&);}
-namespace Workshop {void enter(Lcd&,int);bool poll(Lcd&);}
+namespace Diagnostics {
+void enter(Lcd&, int);
+void leave();
+void poll(Lcd&);
+bool recording();
+} // namespace Diagnostics
+namespace Bus19 {
+void enter(Lcd&, int);
+void leave();
+void poll(Lcd&);
+} // namespace Bus19
+namespace Lab {
+void enter(Lcd&, int);
+void leave();
+void poll(Lcd&);
+} // namespace Lab
+namespace Transient {
+void enter(Lcd&, int);
+void leave();
+void poll(Lcd&);
+} // namespace Transient
+namespace Response {
+void enter(Lcd&);
+void leave();
+void poll(Lcd&);
+} // namespace Response
+namespace Workshop {
+void enter(Lcd&, int);
+bool poll(Lcd&);
+} // namespace Workshop
 
-// The apps. One runs at a time; go() (below) is the only way from one to the
-// next. The numbers are the page's names in stateJson().
-#define APP_MENU    0
-#define APP_TESTER  1
-#define APP_TTL     3       // USB Sender (TtlApp.cpp)
-#define APP_SET     4
-#define APP_INSP    5       // what is on the probe (Inspector.cpp)
-#define APP_LOG     6       // the meter and the scope input over a minute (Logger.cpp)
-#define APP_DMM     8       // the multimeter (MeterView.cpp, DMM_APP)
-#define APP_SCOPE   9       // the scope (Scope.cpp, SCOPE_VIEW); "logger", view "scope" to the page
+#include "Applications.h"
+#include "PanelRuntime.h"
+static PanelRuntime panel;
 static uint8_t app = APP_MENU;
 
-#define SCREEN_WIDTH  320
+#define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 240
 
-#define MODE_PROT   0
-#define MODE_HEX    1
-#define MODE_CHARS  2
-#define MODE_LARGE  3
-#define MODE_TEACH  4       // one character, drawn to be learnt from (Teach.cpp)
-#define MODE_HEALTH 5       // the electrical side of the line, as the Fluke 125 tests it (Health.cpp)
-#define NUM_MODES   6
+#define MODE_PROT 0
+#define MODE_HEX 1
+#define MODE_CHARS 2
+#define MODE_LARGE 3
+#define MODE_TEACH 4  // one character, drawn to be learnt from (Teach.cpp)
+#define MODE_HEALTH 5 // the electrical side of the line, as the Fluke 125 tests it (Health.cpp)
+#define NUM_MODES 6
 
 // The order MODE goes through them in, which is not the order of the numbers:
 // the two views drawn from the waveform first, then the text ones.
-static const uint8_t MODE_ORDER[NUM_MODES] = { MODE_PROT, MODE_TEACH, MODE_HEALTH, MODE_LARGE, MODE_HEX, MODE_CHARS };
+static const uint8_t MODE_ORDER[NUM_MODES] = {MODE_PROT,  MODE_TEACH, MODE_HEALTH,
+                                              MODE_LARGE, MODE_HEX,   MODE_CHARS};
 static uint8_t nextMode(uint8_t m) {
     for (uint8_t i = 0; i < NUM_MODES; i++)
-        if (MODE_ORDER[i] == m) return MODE_ORDER[(i + 1) % NUM_MODES];
+        if (MODE_ORDER[i] == m)
+            return MODE_ORDER[(i + 1) % NUM_MODES];
     return MODE_PROT;
 }
 
 #define BUFFER_SIZE 2048
 static char dataBuffer[BUFFER_SIZE];
-static int  bufferIndex = 0;
-static int  lastBufferIndex = 0;
+static int bufferIndex = 0;
+static int lastBufferIndex = 0;
 
-static uint8_t  displayMode = MODE_PROT;
+static uint8_t displayMode = MODE_PROT;
 static volatile bool running = true;
-static int      lastDisplayedLines = 0;
-static int      scrollFirstLine = -1;
+static int lastDisplayedLines = 0;
+static int scrollFirstLine = -1;
 
 // Pick the rate for the line speed: about ten samples a bit is enough to
 // decode and leaves the most of the traffic on screen. 100 kS/s suits 9600,
 // 250 k suits 19200 and 38400, 1.25 M suits 115200. Starting at the slowest
 // because 9600 is what turns up most often.
-static const uint32_t RATES[] = { 100000, 250000, 500000, 1250000, 2000000 };
+static const uint32_t RATES[] = {100000, 250000, 500000, 1250000, 2000000};
 static uint8_t rateIdx = 0;
 
 // AUTO steps through these. The two fixed speeds bring their own sample rate,
@@ -150,15 +181,13 @@ static uint8_t rateIdx = 0;
 // line that sends a message now and then has each one read from its first
 // edge, with no learning again between them. Offered only once A has found
 // both; after it AUTO goes back to 9600.
-#define SPEED_9600   0
-#define SPEED_19200  1
-#define SPEED_AUTO   2
-#define SPEED_LOCK   3
+#define SPEED_9600 0
+#define SPEED_19200 1
+#define SPEED_AUTO 2
+#define SPEED_LOCK 3
 static uint8_t speedMode = SPEED_9600;
-static uint32_t lockBaud;               // what L holds
+static uint32_t lockBaud; // what L holds
 static Rs232::Format lockFmt;
-
-
 
 // (Since v0.18 SNAP arms itself again once a picture is shown, but in the
 // teaching view: on a line that sends a message every half minute nobody has
@@ -177,19 +206,18 @@ static Rs232::Format lockFmt;
 // longer than the picture is then all in the buffer, and its suffix can be
 // looked at in the other views without scanning it again. Reading stops at
 // the end of a block, so a few more than SNAP_MAX_CHARS may be taken.
-#define SNAP_OFF    0
-#define SNAP_ARMED  1       // nothing yet
-#define SNAP_FILL   2       // the start bit has come, samples are being kept
-#define SNAP_DONE   3       // received to the end, not painted yet
-#define SNAP_SHOWN  4
-#define SNAP_TAIL   5       // the picture is full, the rest of the message is being read
-#define SNAP_CHARS      8
-#define SNAP_MAX_CHARS  128     // a whole line of text with room over (was 32)
-#define SNAP_REST_MS    50
+#define SNAP_OFF 0
+#define SNAP_ARMED 1 // nothing yet
+#define SNAP_FILL 2  // the start bit has come, samples are being kept
+#define SNAP_DONE 3  // received to the end, not painted yet
+#define SNAP_SHOWN 4
+#define SNAP_TAIL 5 // the picture is full, the rest of the message is being read
+#define SNAP_CHARS 8
+#define SNAP_MAX_CHARS 128 // a whole line of text with room over (was 32)
+#define SNAP_REST_MS 50
 static volatile uint8_t snap = SNAP_OFF;
-static uint32_t snapBytes0 = 0;     // the count of characters when the message began
-static uint32_t snapRest = 0;       // samples gone by with no start bit in them
-
+static uint32_t snapBytes0 = 0; // the count of characters when the message began
+static uint32_t snapRest = 0;   // samples gone by with no start bit in them
 
 // The waveform is drawn from a copy, not from the DMA buffer. A half lasts
 // 410 us at 1.25 MS/s and the screen is only redrawn eight times a second,
@@ -204,7 +232,7 @@ static uint32_t lastWaveMs = 0;
 #define SNAP_LEN 1152
 static uint16_t waveSnap[SNAP_LEN];
 static uint16_t waveN = 0;
-static uint16_t snapFull = 0;       // what the capture holds; review() may show less of it
+static uint16_t snapFull = 0; // what the capture holds; review() may show less of it
 
 // Called with each block once it has been fed to the decoder, from wherever
 // that happened. A block that went by unread while the picture was being
@@ -215,36 +243,40 @@ T232_RAM static void snapBlock(const uint16_t* s, uint16_t n, bool over) {
 
     if (snap == SNAP_ARMED) {
         if (!started) {
-            snapBytes0 = Rs232::stats().bytes;      // nothing of the message yet
+            snapBytes0 = Rs232::stats().bytes; // nothing of the message yet
             return;
         }
-        uint32_t pre = (Rs232::stats().bitSamples >> 8) * 2u;   // two bits of rest
-        if (pre > 64) pre = 64;
+        uint32_t pre = (Rs232::stats().bitSamples >> 8) * 2u; // two bits of rest
+        if (pre > 64)
+            pre = 64;
         uint32_t at = (uint32_t)Rs232::firstStart();
-        from  = at > pre ? (uint16_t)(at - pre) : 0;
+        from = at > pre ? (uint16_t)(at - pre) : 0;
         waveN = 0;
-        snap  = SNAP_FILL;
+        snap = SNAP_FILL;
     } else if (snap == SNAP_FILL) {
-        if (over) snap = SNAP_TAIL;                 // a gap: the picture ends here
+        if (over)
+            snap = SNAP_TAIL; // a gap: the picture ends here
     } else if (snap != SNAP_TAIL) {
         return;
     }
 
     if (snap == SNAP_FILL) {
         uint16_t take = (uint16_t)(n - from);
-        if (take > (uint16_t)(SNAP_LEN - waveN)) take = (uint16_t)(SNAP_LEN - waveN);
+        if (take > (uint16_t)(SNAP_LEN - waveN))
+            take = (uint16_t)(SNAP_LEN - waveN);
         memcpy(waveSnap + waveN, s + from, (size_t)take * sizeof(uint16_t));
         waveN = (uint16_t)(waveN + take);
-        if (waveN >= SNAP_LEN) snap = SNAP_TAIL;
+        if (waveN >= SNAP_LEN)
+            snap = SNAP_TAIL;
     }
 
     // The message is over when the line has rested, or is long enough.
     snapRest = started ? 0 : snapRest + n;
-    bool rested = snapRest * 1000u >= Acq::sampleRate() * SNAP_REST_MS;   // both well within 32 bits
+    bool rested = snapRest * 1000u >= Acq::sampleRate() * SNAP_REST_MS; // both well within 32 bits
     bool enough = (Rs232::stats().bytes - snapBytes0) >= SNAP_MAX_CHARS;
     if (rested || enough) {
         running = false;
-        snap    = SNAP_DONE;
+        snap = SNAP_DONE;
     }
 }
 
@@ -257,15 +289,20 @@ T232_RAM static void snapBlock(const uint16_t* s, uint16_t n, bool over) {
 static volatile bool wantSnap = false, snapReady = false;
 
 T232_RAM static void onBlock(const uint16_t* s, uint16_t n, bool over) {
-    if (!running) return;
-    if (over) Rs232::noteOverrun();
+    if (!running)
+        return;
+    if (over)
+        Rs232::noteOverrun();
     Rs232::feed(s, n, Acq::sampleRate(), Acq::lastLo(), Acq::lastHi());
-    if (snap != SNAP_OFF) { snapBlock(s, n, over); return; }
+    if (snap != SNAP_OFF) {
+        snapBlock(s, n, over);
+        return;
+    }
     if (wantSnap) {
         waveN = n > (uint16_t)(Acq::BUF_LEN / 2) ? (uint16_t)(Acq::BUF_LEN / 2) : n;
         memcpy(waveSnap, s, (size_t)waveN * sizeof(uint16_t));
         Rs232::latchView();
-        wantSnap  = false;
+        wantSnap = false;
         snapReady = true;
     }
 }
@@ -282,7 +319,7 @@ T232_RAM static void onBlock(const uint16_t* s, uint16_t n, bool over) {
 // screens (local tools), never for a unit in use.
 static uint16_t demoBuf[Acq::BUF_LEN / 2];
 static const char DEMO_TEXT[] = "RusXray RS232\r";
-static uint8_t  demoChar = 0, demoBit = 0;
+static uint8_t demoChar = 0, demoBit = 0;
 static uint32_t demoAcc = 0, demoIdle = 100000;
 static uint16_t demoNoise = 1, demoBump = 0;
 
@@ -298,11 +335,14 @@ static const uint16_t* demoBlock(uint16_t& n, uint32_t sampleHz) {
         bool mark = true;
         if (demoIdle) {
             demoIdle--;
-            if ((demoIdle % 1700u) == 0) demoBump = 26;
+            if ((demoIdle % 1700u) == 0)
+                demoBump = 26;
         } else {
             uint8_t c = (uint8_t)DEMO_TEXT[demoChar];
-            if (demoBit == 0)      mark = false;
-            else if (demoBit <= 8) mark = ((c >> (demoBit - 1)) & 1) != 0;
+            if (demoBit == 0)
+                mark = false;
+            else if (demoBit <= 8)
+                mark = ((c >> (demoBit - 1)) & 1) != 0;
 
             demoAcc += baud;
             if (demoAcc >= sampleHz) {
@@ -319,7 +359,10 @@ static const uint16_t* demoBlock(uint16_t& n, uint32_t sampleHz) {
 
         demoNoise = (uint16_t)(demoNoise * 1103u + 12345u);
         int16_t v = (int16_t)((mark ? lo : hi) + (int16_t)((demoNoise >> 9) & 0x1F) - 16);
-        if (demoBump) { demoBump--; v += 60; }
+        if (demoBump) {
+            demoBump--;
+            v += 60;
+        }
         demoBuf[i] = (uint16_t)v;
     }
     return demoBuf;
@@ -339,11 +382,13 @@ static void updateStatusBar() {
     tft.setTextSize(1);
     tft.setTextColor(TH.barText, TH.bar);
 
-    static const char* const title[]={"\330\310\315\300","HEX","\322\305\312\321\322","\301\300\311\322","\301\310\322\333","\322\305\321\322"};
-    tft.rxTitle(title[displayMode%NUM_MODES],46);
+    static const char* const title[] = {"\330\310\315\300",     "HEX",
+                                        "\322\305\312\321\322", "\301\300\311\322",
+                                        "\301\310\322\333",     "\322\305\321\322"};
+    tft.rxTitle(title[displayMode % NUM_MODES], 46);
     tft.setCursor(50, Theme::BAR_TEXT_Y);
     tft.print(snap == SNAP_OFF ? (running ? "\317\323\321\312" : "\321\322\316\317")
-                                    : (running ? "\306\304\323 " : "\312\300\304\320"));
+                               : (running ? "\306\304\323 " : "\312\300\304\320"));
 
     tft.setCursor(78, Theme::BAR_TEXT_Y);
     tft.print("R");
@@ -352,7 +397,7 @@ static void updateStatusBar() {
 
     tft.setCursor(117, Theme::BAR_TEXT_Y);
     tft.print(speedMode == SPEED_AUTO ? "A " : speedMode == SPEED_LOCK ? "L " : "  ");
-    if (st.locked && st.baud) {             // the speed right against the frame, which stays put
+    if (st.locked && st.baud) { // the speed right against the frame, which stays put
         Rs232::Format f = Rs232::format();
         char b[12];
         snprintf(b, sizeof(b), "%6lu ", (unsigned long)st.baud);
@@ -360,7 +405,8 @@ static void updateStatusBar() {
         tft.print(f.dataBits);
         tft.print(f.parity);
         tft.print(f.stopBits);
-        if (!f.decided) tft.print('?');     // still striking candidates out
+        if (!f.decided)
+            tft.print('?'); // still striking candidates out
     } else {
         tft.print("\301\316\304 ?");
     }
@@ -384,16 +430,19 @@ static void updateByteCount() {
 static void refreshStatusBar() {
     static uint32_t lastMs = 0, lastKey = 0;
     uint32_t now = millis();
-    if (now - lastMs < 500) return;
+    if (now - lastMs < 500)
+        return;
     lastMs = now;
 
-    Rs232::Stats  st = Rs232::stats();
-    Rs232::Format f  = Rs232::format();
-    uint32_t key = (st.locked ? st.baud : 0)
-                 ^ ((uint32_t)f.dataBits << 28) ^ ((uint32_t)f.parity << 20)
-                 ^ ((uint32_t)f.stopBits << 26) ^ ((uint32_t)f.decided << 31);
-    if (key != lastKey) { lastKey = key; updateStatusBar(); }
-    else                updateByteCount();
+    Rs232::Stats st = Rs232::stats();
+    Rs232::Format f = Rs232::format();
+    uint32_t key = (st.locked ? st.baud : 0) ^ ((uint32_t)f.dataBits << 28) ^ ((uint32_t)f.parity << 20) ^
+                   ((uint32_t)f.stopBits << 26) ^ ((uint32_t)f.decided << 31);
+    if (key != lastKey) {
+        lastKey = key;
+        updateStatusBar();
+    } else
+        updateByteCount();
 }
 
 static void paintProt() {
@@ -424,12 +473,15 @@ static void relearn() {
         Rs232::reset();
     }
     Acq::resume();
-    if (shown) paintWaves();
+    if (shown)
+        paintWaves();
 }
 
 static void applySpeedMode() {
-    if (speedMode == SPEED_9600)  rateIdx = 0;
-    if (speedMode == SPEED_19200) rateIdx = 1;
+    if (speedMode == SPEED_9600)
+        rateIdx = 0;
+    if (speedMode == SPEED_19200)
+        rateIdx = 1;
     Acq::setSampleRate(RATES[rateIdx]);
     Acq::pause();
     if (speedMode == SPEED_LOCK) {
@@ -447,19 +499,25 @@ static void applySpeedMode() {
 // (at 2 MS/s the decoder no longer keeps up). Before, AUTO learnt only the
 // speed: opened at 100 kS/s for 9600 and then given 115200, it read one
 // sample a bit and showed rubbish ("57600 8E2") until UP was pressed.
-static const uint8_t RATE_AUTO_MAX = 3;          // 1.25 MS/s
+static const uint8_t RATE_AUTO_MAX = 3; // 1.25 MS/s
 
 static void autoRate() {
     static uint32_t lastMs;
-    if (speedMode != SPEED_AUTO || !running || snap != SNAP_OFF || displayMode == MODE_HEALTH) return;
-    if (millis() - lastMs < 300) return;
+    if (speedMode != SPEED_AUTO || !running || snap != SNAP_OFF || displayMode == MODE_HEALTH)
+        return;
+    if (millis() - lastMs < 300)
+        return;
     lastMs = millis();
     Rs232::Stats st = Rs232::stats();
-    if (!st.locked || !st.bitSamples) return;
+    if (!st.locked || !st.bitSamples)
+        return;
     uint8_t to = rateIdx;
-    if (st.bitSamples < (8u << 8) && rateIdx < RATE_AUTO_MAX) to++;
-    else if (st.bitSamples > (40u << 8) && rateIdx > 0)     to--;
-    if (to == rateIdx) return;
+    if (st.bitSamples < (8u << 8) && rateIdx < RATE_AUTO_MAX)
+        to++;
+    else if (st.bitSamples > (40u << 8) && rateIdx > 0)
+        to--;
+    if (to == rateIdx)
+        return;
     rateIdx = to;
     Acq::setSampleRate(RATES[rateIdx]);
     Acq::pause();
@@ -470,16 +528,19 @@ static void autoRate() {
 
 // Where the line rested before a character, and for how long: the text view
 // starts a line there and says the time. Kept for the last GAPS_MAX.
-#define GAP_MS    300
-#define GAPS_MAX  24
+#define GAP_MS 300
+#define GAPS_MAX 24
 static CharsGap gaps[GAPS_MAX];
-static uint8_t  gapN = 0;
+static uint8_t gapN = 0;
 static uint32_t lastRxMs = 0;
 
 static void noteGap() {
     uint32_t now = millis();
     if (bufferIndex > 0 && lastRxMs && now - lastRxMs >= GAP_MS) {
-        if (gapN == GAPS_MAX) { memmove(gaps, gaps + 1, sizeof(gaps) - sizeof(gaps[0])); gapN--; }
+        if (gapN == GAPS_MAX) {
+            memmove(gaps, gaps + 1, sizeof(gaps) - sizeof(gaps[0]));
+            gapN--;
+        }
         gaps[gapN].at = bufferIndex;
         gaps[gapN].ms = now - lastRxMs;
         gapN++;
@@ -493,9 +554,13 @@ static void compactBuffer() {
     int shift = bufferIndex - keep;
     uint8_t k = 0;
     for (uint8_t i = 0; i < gapN; i++)
-        if (gaps[i].at - shift > 0) { gaps[k] = gaps[i]; gaps[k].at -= shift; k++; }
+        if (gaps[i].at - shift > 0) {
+            gaps[k] = gaps[i];
+            gaps[k].at -= shift;
+            k++;
+        }
     gapN = k;
-    lastDisplayedLines = 0;             // every row of the text view has moved
+    lastDisplayedLines = 0; // every row of the text view has moved
     bufferIndex = keep;
     dataBuffer[bufferIndex] = 0;
     lastBufferIndex = 0;
@@ -505,8 +570,10 @@ static void compactBuffer() {
 static void drainDecoder() {
     int c;
     while ((c = Rs232::read()) >= 0) {
-        if (c > 0xFF) continue;                 // a LIN break: only the inspector asks for those
-        if (bufferIndex >= BUFFER_SIZE - 1) compactBuffer();
+        if (c > 0xFF)
+            continue; // a LIN break: only the inspector asks for those
+        if (bufferIndex >= BUFFER_SIZE - 1)
+            compactBuffer();
         noteGap();
         dataBuffer[bufferIndex++] = (char)c;
         dataBuffer[bufferIndex] = 0;
@@ -515,32 +582,38 @@ static void drainDecoder() {
 }
 
 static void updateTextMode(bool hex) {
-    if (!hex) {                         // the text: a line for each message, under a rule
+    if (!hex) { // the text: a line for each message, under a rule
         displayCharsLines(tft, dataBuffer, bufferIndex, gaps, gapN, lastDisplayedLines == 0);
         lastDisplayedLines = 1;
         return;
     }
-    const int perLine  = hex ? HEX_PER_LINE  : CHARS_PER_LINE;
+    const int perLine = hex ? HEX_PER_LINE : CHARS_PER_LINE;
     const int visLines = hex ? HEX_VIS_LINES : CHARS_VIS_LINES;
-    const int lineH    = hex ? HEX_LINE_H    : CHARS_LINE_H;
+    const int lineH = hex ? HEX_LINE_H : CHARS_LINE_H;
 
     int totalLines = (bufferIndex + perLine - 1) / perLine;
-    int firstLine  = totalLines > visLines ? totalLines - visLines : 0;
+    int firstLine = totalLines > visLines ? totalLines - visLines : 0;
 
-    if (lastDisplayedLines == 0 || firstLine != scrollFirstLine || (lastBufferIndex==0 && bufferIndex>0)) {
+    if (lastDisplayedLines == 0 || firstLine != scrollFirstLine ||
+        (lastBufferIndex == 0 && bufferIndex > 0)) {
         tft.fillRect(0, 20, SCREEN_WIDTH, SCREEN_HEIGHT - 20, TH.bg);
-        if (hex) displayHex(tft, dataBuffer, bufferIndex, firstLine);
-        else     displayChars(tft, dataBuffer, bufferIndex, firstLine);
+        if (hex)
+            displayHex(tft, dataBuffer, bufferIndex, firstLine);
+        else
+            displayChars(tft, dataBuffer, bufferIndex, firstLine);
         scrollFirstLine = firstLine;
         lastDisplayedLines = 1;
         return;
     }
     int fromLine = lastBufferIndex / perLine;
-    if (fromLine < firstLine) fromLine = firstLine;
+    if (fromLine < firstLine)
+        fromLine = firstLine;
     for (int ln = fromLine; ln < totalLines; ln++) {
         int y = 20 + (ln - firstLine) * lineH;
-        if (hex) displayHexLine(tft, dataBuffer, bufferIndex, ln, y);
-        else     displayCharsLine(tft, dataBuffer, bufferIndex, ln, y);
+        if (hex)
+            displayHexLine(tft, dataBuffer, bufferIndex, ln, y);
+        else
+            displayCharsLine(tft, dataBuffer, bufferIndex, ln, y);
     }
 }
 
@@ -551,26 +624,36 @@ static void redrawAll() {
     scrollFirstLine = -1;
     if (displayMode == MODE_PROT) {
         Prot::drawChrome(tft);
-        if (snap == SNAP_SHOWN) paintProt();
+        if (snap == SNAP_SHOWN)
+            paintProt();
     }
-    if (displayMode == MODE_TEACH) Teach::draw(tft, waveSnap, waveN, !running);
-    if (displayMode == MODE_HEALTH) Health::draw(tft);
+    if (displayMode == MODE_TEACH)
+        Teach::draw(tft, waveSnap, waveN, !running);
+    if (displayMode == MODE_HEALTH)
+        Health::draw(tft);
 }
 
 // The two views drawn from a snapshot of the samples. The teaching one is
 // redrawn whole, so less often, or it would flicker.
-static bool wavesShown() { return displayMode == MODE_PROT || displayMode == MODE_TEACH; }
-static uint32_t waveEveryMs() { return displayMode == MODE_TEACH ? 600 : 120; }
+static bool wavesShown() {
+    return displayMode == MODE_PROT || displayMode == MODE_TEACH;
+}
+static uint32_t waveEveryMs() {
+    return displayMode == MODE_TEACH ? 600 : 120;
+}
 static void paintWaves() {
-    if (displayMode == MODE_PROT)  paintProt();
-    if (displayMode == MODE_TEACH) Teach::draw(tft, waveSnap, waveN, !running);
+    if (displayMode == MODE_PROT)
+        paintProt();
+    if (displayMode == MODE_TEACH)
+        Teach::draw(tft, waveSnap, waveN, !running);
 }
 
 // Asked for from Settings. Whatever was decoded but not yet collected goes
 // too, or it would turn up in the empty buffer the next time round.
 static void eraseBuffer() {
-    while (Rs232::read() >= 0) {}
-    Rs232::clearCounts();               // the errors were of what has just gone
+    while (Rs232::read() >= 0) {
+    }
+    Rs232::clearCounts(); // the errors were of what has just gone
     bufferIndex = 0;
     dataBuffer[0] = 0;
     lastBufferIndex = 0;
@@ -582,13 +665,17 @@ static void eraseBuffer() {
 // The same, with the picture left on the screen until the next one comes.
 static void rearmSnap() {
     Acq::pause();
-    if (relearnPending) { Rs232::reset(); relearnPending = false; }
+    if (relearnPending) {
+        Rs232::reset();
+        relearnPending = false;
+    }
 #ifndef DEMO_SIGNAL
-    wantSnap = false; snapReady = false;
+    wantSnap = false;
+    snapReady = false;
 #endif
-    snap    = SNAP_ARMED;
+    snap = SNAP_ARMED;
     snapBytes0 = Rs232::stats().bytes;
-    snapRest   = 0;
+    snapRest = 0;
     running = true;
     Acq::resume();
     updateStatusBar();
@@ -596,16 +683,20 @@ static void rearmSnap() {
 
 static void armSnap() {
     Acq::pause();
-    if (relearnPending) { Rs232::reset(); relearnPending = false; }
+    if (relearnPending) {
+        Rs232::reset();
+        relearnPending = false;
+    }
 #ifndef DEMO_SIGNAL
-    wantSnap = false; snapReady = false;
+    wantSnap = false;
+    snapReady = false;
 #endif
-    snap    = SNAP_ARMED;
+    snap = SNAP_ARMED;
     snapBytes0 = Rs232::stats().bytes;
-    snapRest   = 0;
+    snapRest = 0;
     running = true;
     Acq::resume();
-    displayMode = MODE_PROT;            // the picture is drawn nowhere else
+    displayMode = MODE_PROT; // the picture is drawn nowhere else
     redrawAll();
 }
 
@@ -623,25 +714,24 @@ static void armSnap() {
 static void simulateMessage() {
     static const char MSG[] = "RusXray RS232\r\n";
     Rs232::Stats st = Rs232::stats();
-    uint32_t hz   = Acq::sampleRate();
-    uint32_t baud = Rs232::fixedBaud() ? Rs232::fixedBaud()
-                  : (st.locked && st.baud) ? st.baud : 9600;
-    bool     inv  = Rs232::inverted();
+    uint32_t hz = Acq::sampleRate();
+    uint32_t baud = Rs232::fixedBaud() ? Rs232::fixedBaud() : (st.locked && st.baud) ? st.baud : 9600;
+    bool inv = Rs232::inverted();
     // RS232: the levels of the real adapter, about -9 V and +10 V, on the
     // range in force. TTL: 0 V and 3.3 V. The most sensitive ranges clip.
-    int32_t  zero  = Rs232::zeroCounts();
-    int32_t  cpv   = Frontend::countsPerVolt();
-    int32_t  up    = zero + cpv * 33 / 10;
-    int32_t  m9    = zero - cpv * 9;
-    int32_t  p10   = zero + cpv * 10;
-    uint16_t mark  = (uint16_t)constrain(inv ? m9 : up, 16, 4000);
+    int32_t zero = Rs232::zeroCounts();
+    int32_t cpv = Frontend::countsPerVolt();
+    int32_t up = zero + cpv * 33 / 10;
+    int32_t m9 = zero - cpv * 9;
+    int32_t p10 = zero + cpv * 10;
+    uint16_t mark = (uint16_t)constrain(inv ? m9 : up, 16, 4000);
     uint16_t space = (uint16_t)constrain(inv ? p10 : zero, 16, 4000);
 
-    Acq::pause();                       // no real block may come in between
+    Acq::pause(); // no real block may come in between
     uint16_t blk[256];
     uint16_t ch = 0, bit = 0, noise = 1;
-    uint32_t acc = 0, lead = 30;        // some rest first, for the start bit to stand out
-    bool     sending = true;
+    uint32_t acc = 0, lead = 30; // some rest first, for the start bit to stand out
+    bool sending = true;
 
     // Blocks until the capture says the message is over, which it does once
     // the line has rested after it. The guard is far beyond what that takes.
@@ -653,12 +743,18 @@ static void simulateMessage() {
                 lead--;
             } else if (sending) {
                 uint8_t c = (uint8_t)MSG[ch];
-                if (bit == 0)      m = false;                   // start
-                else if (bit <= 8) m = ((c >> (bit - 1)) & 1) != 0;
+                if (bit == 0)
+                    m = false; // start
+                else if (bit <= 8)
+                    m = ((c >> (bit - 1)) & 1) != 0;
                 acc += baud;
                 if (acc >= hz) {
                     acc -= hz;
-                    if (++bit >= 10) { bit = 0; if (MSG[++ch] == 0) sending = false; }
+                    if (++bit >= 10) {
+                        bit = 0;
+                        if (MSG[++ch] == 0)
+                            sending = false;
+                    }
                 }
             }
             noise = (uint16_t)(noise * 1103u + 12345u);
@@ -668,7 +764,7 @@ static void simulateMessage() {
         snapBlock(blk, 256, false);
     }
 
-    Acq::discard();                     // what the converter did meanwhile is not wanted
+    Acq::discard(); // what the converter did meanwhile is not wanted
     Acq::resume();
 }
 
@@ -677,7 +773,7 @@ static void showSnap() {
     snapFull = waveN;
     Rs232::levelsFrom(waveSnap, snapFull);
     waveN = Rs232::review(waveSnap, waveN, SNAP_CHARS);
-    snap  = SNAP_SHOWN;
+    snap = SNAP_SHOWN;
     Teach::select(0);
     paintWaves();
     Link::wave(waveSnap, snapFull, Acq::sampleRate(), "tester", "snap", true);
@@ -689,11 +785,13 @@ static void showSnap() {
 // in the wrong place does to the bits can be seen.
 static void setThresholdTo(uint16_t th) {
     Acq::pause();
-    if (snap == SNAP_SHOWN && !th) Rs232::levelsFrom(waveSnap, snapFull);
+    if (snap == SNAP_SHOWN && !th)
+        Rs232::levelsFrom(waveSnap, snapFull);
     Rs232::setThreshold(th);
     // read again from the whole capture: a threshold in the wrong place can
     // find an earlier start, and the stretch shown would be cut short with it
-    if (snap == SNAP_SHOWN) waveN = Rs232::review(waveSnap, snapFull, SNAP_CHARS);
+    if (snap == SNAP_SHOWN)
+        waveN = Rs232::review(waveSnap, snapFull, SNAP_CHARS);
     Acq::resume();
     Teach::draw(tft, waveSnap, waveN, !running);
 }
@@ -701,16 +799,21 @@ static void setThresholdTo(uint16_t th) {
 static void moveThreshold(int8_t d) {
     Rs232::Stats st = Rs232::stats();
     int32_t step = (st.levels && st.hi > st.lo) ? (st.hi - st.lo) / 20 : 16;
-    if (step < 4) step = 4;
+    if (step < 4)
+        step = 4;
     int32_t th = (int32_t)st.threshold + d * step;
-    if (th < 1)    th = 1;
-    if (th > 4094) th = 4094;
+    if (th < 1)
+        th = 1;
+    if (th > 4094)
+        th = 4094;
     setThresholdTo((uint16_t)th);
 }
 
 static void updateDisplay() {
-    if (displayMode == MODE_TEACH) return;          // drawn from the samples, in paintWaves()
-    if (displayMode == MODE_HEALTH) return;         // drawn by Health::poll()
+    if (displayMode == MODE_TEACH)
+        return; // drawn from the samples, in paintWaves()
+    if (displayMode == MODE_HEALTH)
+        return; // drawn by Health::poll()
     if (displayMode == MODE_PROT) {
         if (bufferIndex != lastBufferIndex || lastDisplayedLines == 0) {
             Prot::drawStream(tft, dataBuffer, bufferIndex);
@@ -722,17 +825,20 @@ static void updateDisplay() {
 
     if (bufferIndex != lastBufferIndex || lastDisplayedLines == 0) {
         switch (displayMode) {
-            case MODE_HEX:   updateTextMode(true);  break;
-            case MODE_CHARS: updateTextMode(false); break;
-            case MODE_LARGE: {
-                int startPos = (bufferIndex >= 32) ? bufferIndex - 32 : 0;
-                if (largeBufferChanged(dataBuffer, bufferIndex, startPos)
-                    || lastDisplayedLines == 0) {
-                    displayLarge(tft, dataBuffer, bufferIndex, startPos);
-                    lastDisplayedLines = 1;
-                }
-                break;
+        case MODE_HEX:
+            updateTextMode(true);
+            break;
+        case MODE_CHARS:
+            updateTextMode(false);
+            break;
+        case MODE_LARGE: {
+            int startPos = (bufferIndex >= 32) ? bufferIndex - 32 : 0;
+            if (largeBufferChanged(dataBuffer, bufferIndex, startPos) || lastDisplayedLines == 0) {
+                displayLarge(tft, dataBuffer, bufferIndex, startPos);
+                lastDisplayedLines = 1;
             }
+            break;
+        }
         }
         lastBufferIndex = bufferIndex;
     }
@@ -753,15 +859,17 @@ static void updateDisplay() {
 // reached it by the end of the copy.
 // readyHalf() already widens into CPU RAM. Health is polled and
 // consumes one block completely before asking for another.
-static_assert(Health::SAMPLE_HZ>Acq::IRQ_MAX_HZ,"health requires polling");
+static_assert(Health::SAMPLE_HZ > Acq::IRQ_MAX_HZ, "health requires polling");
 static const uint16_t* healthSource(uint16_t& n) {
 #ifdef DEMO_SIGNAL
     return demoBlock(n, Acq::sampleRate());
 #else
-    if (Config::demo) return DemoSig::block(n, Acq::sampleRate());     // the inspector's made-up line
+    if (Config::demo)
+        return DemoSig::block(n, Acq::sampleRate()); // the inspector's made-up line
     bool over;
     const uint16_t* s = Acq::readyHalf(n, over);
-    if (!s || over) return nullptr;
+    if (!s || over)
+        return nullptr;
     return Acq::halfIntact() ? s : nullptr;
 #endif
 }
@@ -771,11 +879,12 @@ static void healthEnter() {
     // A capture under way would never be filled while this view has the
     // samples; one on the screen, or a held screen, is kept for afterwards.
     if (snap == SNAP_ARMED || snap == SNAP_FILL || snap == SNAP_TAIL) {
-        snap    = SNAP_OFF;
+        snap = SNAP_OFF;
         running = true;
     }
 #ifndef DEMO_SIGNAL
-    wantSnap = false; snapReady = false;
+    wantSnap = false;
+    snapReady = false;
 #endif
     Acq::setSampleRate(Health::SAMPLE_HZ);
     Acq::discard();
@@ -789,48 +898,74 @@ static void healthLeave() {
 }
 
 static void setMode(uint8_t m) {
-    if (displayMode == MODE_HEALTH && m != MODE_HEALTH) healthLeave();
+    if (displayMode == MODE_HEALTH && m != MODE_HEALTH)
+        healthLeave();
     displayMode = m;
     redrawAll();
-    if (m == MODE_HEALTH) healthEnter();
+    if (m == MODE_HEALTH)
+        healthEnter();
 }
 
-static const uint32_t ttlRates[]={4800,9600,19200,38400,57600,115200};
-static int ttlIndex=5;
-static void ttlPreset(int i){
-    ttlIndex=(i+6)%6;
-    if(displayMode==MODE_HEALTH)healthLeave();
+static const uint32_t ttlRates[] = {4800, 9600, 19200, 38400, 57600, 115200};
+static int ttlIndex = 5;
+static void ttlPreset(int i) {
+    ttlIndex = (i + 6) % 6;
+    if (displayMode == MODE_HEALTH)
+        healthLeave();
     Acq::pause();
-    running=false;snap=SNAP_OFF;relearnPending=false;
+    running = false;
+    snap = SNAP_OFF;
+    relearnPending = false;
 #ifndef DEMO_SIGNAL
-    wantSnap=snapReady=false;
-    Acq::onBlock(onBlock);Acq::pause();
+    wantSnap = snapReady = false;
+    Acq::onBlock(onBlock);
+    Acq::pause();
 #endif
-    Frontend::setCouplingDC(true);Frontend::setRange(6);
+    Frontend::setCouplingDC(true);
+    Frontend::setRange(6);
     Rs232::setInverted(false);
-    lockBaud=ttlRates[ttlIndex];lockFmt.dataBits=8;lockFmt.parity='N';lockFmt.stopBits=1;
-    rateIdx=ttlIndex<2?0:ttlIndex==2?1:ttlIndex==3?2:3;
-    speedMode=SPEED_LOCK;displayMode=MODE_HEX;
-    applySpeedMode();Acq::pause();
-    Rs232::setThreshold(Frontend::zeroCounts()+Frontend::countsPerVolt());
-    Acq::discard();running=true;Acq::resume();
+    lockBaud = ttlRates[ttlIndex];
+    lockFmt.dataBits = 8;
+    lockFmt.parity = 'N';
+    lockFmt.stopBits = 1;
+    rateIdx = ttlIndex < 2 ? 0 : ttlIndex == 2 ? 1 : ttlIndex == 3 ? 2 : 3;
+    speedMode = SPEED_LOCK;
+    displayMode = MODE_HEX;
+    applySpeedMode();
+    Acq::pause();
+    Rs232::setThreshold(Frontend::zeroCounts() + Frontend::countsPerVolt());
+    Acq::discard();
+    running = true;
+    Acq::resume();
 }
-static void uartHint(){
+static void uartHint() {
     static unsigned long lastHint;
-    if(displayMode!=MODE_HEX||!running||bufferIndex||snap!=SNAP_OFF||Rs232::inverted()||millis()-lastHint<250)return;
-    lastHint=millis();auto st=Rs232::stats();
-    tft.setTextSize(1);tft.setTextColor(TH.barHi,TH.bg);
-    tft.setCursor(16,78);tft.print("UART TTL    TX -> \331\323\317 X1    GND -> \316\301\331\310\311");
-    tft.setCursor(16,100);tft.print("\306\304\323 \301\300\311\322\333    \317\320\316\302\305\320\334\322\305 \321\312\316\320\316\321\322\334 \310 \317\305\320\305\304\300\327\323");
-    char s[50];snprintf(s,sizeof s,"\302\325 %ld .. %ld \314\302     \316\330\310\301\312\310 %lu    ",(long)Frontend::countsToMilliVolts(int(st.lo)-2048),(long)Frontend::countsToMilliVolts(int(st.hi)-2048),(unsigned long)st.framingErrors);
-    tft.setCursor(16,124);tft.print(s);
+    if (displayMode != MODE_HEX || !running || bufferIndex || snap != SNAP_OFF || Rs232::inverted() ||
+        millis() - lastHint < 250)
+        return;
+    lastHint = millis();
+    auto st = Rs232::stats();
+    tft.setTextSize(1);
+    tft.setTextColor(TH.barHi, TH.bg);
+    tft.setCursor(16, 78);
+    tft.print("UART TTL    TX -> \331\323\317 X1    GND -> \316\301\331\310\311");
+    tft.setCursor(16, 100);
+    tft.print(
+        "\306\304\323 \301\300\311\322\333    \317\320\316\302\305\320\334\322\305 \321\312\316\320\316\321\322\334 \310 \317\305\320\305\304\300\327\323");
+    char s[50];
+    snprintf(s, sizeof s, "\302\325 %ld .. %ld \314\302     \316\330\310\301\312\310 %lu    ",
+             (long)Frontend::countsToMilliVolts(int(st.lo) - 2048),
+             (long)Frontend::countsToMilliVolts(int(st.hi) - 2048), (unsigned long)st.framingErrors);
+    tft.setCursor(16, 124);
+    tft.print(s);
 }
 static void testerEnter() {
     Keys::sync();
     redrawAll();
     Acq::discard();
     Acq::resume();
-    if (displayMode == MODE_HEALTH) healthEnter();
+    if (displayMode == MODE_HEALTH)
+        healthEnter();
 }
 
 // The inspector takes the converter, the range and the decoder for itself
@@ -838,10 +973,10 @@ static void testerEnter() {
 // menu, or set from what was found when OK hands it over to the tester.
 static void enterApp(uint8_t a);
 static uint8_t inspRange;
-static bool    inspInverted;
+static bool inspInverted;
 // The tester was opened from AprecID (OK, AUTO or DOWN there): MODE past the
 // last view goes back to it.
-static bool    fromInsp;
+static bool fromInsp;
 
 // With Demo on (Settings), the inspector's own made-up lines (DemoSig.cpp),
 // fetched by its loop: no block function, so nothing from the converter
@@ -854,13 +989,14 @@ static const uint16_t* inspSource(uint16_t& n, bool& over) {
     return Acq::readyHalf(n, over);
 }
 
-static bool signalVoltage,smartStart;
+static bool signalVoltage, smartStart;
 static void inspEnter() {
-    inspRange    = Frontend::range();
+    inspRange = Frontend::range();
     inspInverted = Rs232::inverted();
     Acq::pause();
     Acq::onBlock(Config::demo ? nullptr : Insp::block);
-    Insp::enter(tft, inspSource,signalVoltage,smartStart);smartStart=false;
+    Insp::enter(tft, inspSource, signalVoltage, smartStart);
+    smartStart = false;
 }
 
 // Back with the tester's block function, and its speed and rate (from
@@ -870,18 +1006,22 @@ static void inspRestore() {
 #ifndef DEMO_SIGNAL
     Acq::onBlock(onBlock);
 #endif
-    while (Rs232::read() >= 0) {}
+    while (Rs232::read() >= 0) {
+    }
     Rs232::setZeroCross(true);
     Rs232::setBreaks(false);
     applySpeedMode();
 }
 
 static void inspLeave() {
-    if(signalVoltage){Meter::end();signalVoltage=false;}
+    if (signalVoltage) {
+        Meter::end();
+        signalVoltage = false;
+    }
     Frontend::setRange(inspRange);
     Rs232::setInverted(inspInverted);
     inspRestore();
-    Acq::pause();                       // nothing is read in the menu
+    Acq::pause(); // nothing is read in the menu
 }
 
 // The Logger reads the converter itself (ScopeDc.cpp); after it the tester
@@ -895,16 +1035,17 @@ static void logLeave(bool keepMeter) {
     Logger::leave(keepMeter);
     Frontend::setRange(logRange);
     inspRestore();
-    Acq::pause();                       // nothing is read in the menu
+    Acq::pause(); // nothing is read in the menu
 }
 
 #ifdef SCOPE_VIEW
 // The scope has the converter to itself as well. It keeps its range from one
 // time to the next; from the Logger it takes the one found there.
-static uint8_t scopeRange = 0xFF;       // 0xFF: none yet, the tester's
+static uint8_t scopeRange = 0xFF; // 0xFF: none yet, the tester's
 static void scopeEnter() {
     logRange = Frontend::range();
-    if (scopeRange != 0xFF) Frontend::setRange(scopeRange);
+    if (scopeRange != 0xFF)
+        Frontend::setRange(scopeRange);
     Scope::begin(tft);
 }
 static void scopeLeave() {
@@ -921,24 +1062,29 @@ static void scopeLeave() {
 // 9600 and 19200 8N1: fixed there, a line that then changed its speed was
 // read as rubbish until left (apre-510 v0.10).
 static void inspToTester(uint8_t mode) {
-    if(signalVoltage){Meter::end();signalVoltage=false;}
+    if (signalVoltage) {
+        Meter::end();
+        signalVoltage = false;
+    }
     const Insp::Found& f = Insp::found();
     Rs232::setInverted(f.inverted);
     speedMode = SPEED_AUTO;
     for (uint8_t i = 0; i < sizeof(RATES) / sizeof(RATES[0]); i++)
-        if (RATES[i] == f.rateHz) rateIdx = i;
+        if (RATES[i] == f.rateHz)
+            rateIdx = i;
     fromInsp = true;
     inspRestore();
     snap = SNAP_OFF;
     running = true;
     displayMode = mode;
     Health::hint(f.baud);
-    enterApp(APP_TESTER);           // handed over, not left: the range stays as AprecID found it
+    enterApp(APP_TESTER); // handed over, not left: the range stays as AprecID found it
 }
 
 // Back to the menu. What has been received and learnt is kept for next time.
 static void testerLeave() {
-    if (displayMode == MODE_HEALTH) healthLeave();
+    if (displayMode == MODE_HEALTH)
+        healthLeave();
     Acq::pause();
 }
 
@@ -957,66 +1103,147 @@ static void dmmEnter() {
 static void leaveApp(uint8_t a, uint8_t to) {
     bool meterOn = to == APP_LOG || to == APP_DMM || to == APP_SCOPE;
     switch (a) {
-        case 32:case 33:Bus19::leave();inspRestore();Acq::pause();break;
-        case 28:case 29:case 31:Diagnostics::leave();inspRestore();Acq::pause();break;
-        case 24:case 25:Lab::leave();inspRestore();Acq::pause();break;
-        case 22:case 23:Transient::leave();inspRestore();Acq::pause();break;
-        case 21: Response::leave();inspRestore();Acq::pause();break;
-        case 14: Meter::end(); break;
-        case APP_TESTER: testerLeave(); break;
-        case APP_INSP:   inspLeave(); break;
-        case APP_LOG:
+    case APP_CAN:
+    case APP_DECODE:
+        Bus19::leave();
+        inspRestore();
+        Acq::pause();
+        break;
+    case APP_POWER:
+    case APP_FAULTS:
+    case APP_EVENTS:
+        Diagnostics::leave();
+        inspRestore();
+        Acq::pause();
+        break;
+    case APP_GENERATOR:
+    case APP_FFT:
+        Lab::leave();
+        inspRestore();
+        Acq::pause();
+        break;
+    case APP_CAPSTEP:
+    case APP_RCTEST:
+        Transient::leave();
+        inspRestore();
+        Acq::pause();
+        break;
+    case APP_RESPONSE:
+        Response::leave();
+        inspRestore();
+        Acq::pause();
+        break;
+    case APP_RAIL:
+        Meter::end();
+        break;
+    case APP_TESTER:
+        testerLeave();
+        break;
+    case APP_INSP:
+        inspLeave();
+        break;
+    case APP_LOG:
 #ifdef SCOPE_VIEW
-            if (to == APP_SCOPE) scopeRange = Frontend::range();
+        if (to == APP_SCOPE)
+            scopeRange = Frontend::range();
 #endif
-            logLeave(meterOn);
-            break;
+        logLeave(meterOn);
+        break;
 #ifdef SCOPE_VIEW
-        case APP_SCOPE:  scopeLeave(); if (!meterOn) Meter::end(); break;
+    case APP_SCOPE:
+        scopeLeave();
+        if (!meterOn)
+            Meter::end();
+        break;
 #endif
 #ifdef DMM_APP
-        case APP_DMM:    if (!meterOn) Meter::end(); break;
+    case APP_DMM:
+        if (!meterOn)
+            Meter::end();
+        break;
 #endif
 #ifndef NO_USB_SENDER
-        case APP_TTL:    Ttl::leave(); break;
+    case APP_TTL:
+        Ttl::leave();
+        break;
 #endif
-        default: break;
+    default:
+        break;
     }
 }
 
 static void enterApp(uint8_t a) {
-    tft.pcMute=false;PC22::buffer().reset();PC22::token()=0;pcLocal=false;
-    RX::init(a);Keys::route(-1,0);
+    panel.reset(tft);
+    RX::init(a);
+    Keys::route(-1, 0);
     app = a;
-    if(a==32||a==33){Bus19::enter(tft,a);return;}
-    if(a==28||a==29||a==31){Diagnostics::enter(tft,a);return;}
-    if(a==24||a==25){Lab::enter(tft,a);return;}
-    if(a==22||a==23){Transient::enter(tft,a);return;}
-    if(a==21){Response::enter(tft);return;}
-    if(a>=10 && a<=20){ Workshop::enter(tft,a); return; }
+    if (a == APP_CAN || a == APP_DECODE) {
+        Bus19::enter(tft, a);
+        return;
+    }
+    if (a == APP_POWER || a == APP_FAULTS || a == APP_EVENTS) {
+        Diagnostics::enter(tft, a);
+        return;
+    }
+    if (a == APP_GENERATOR || a == APP_FFT) {
+        Lab::enter(tft, a);
+        return;
+    }
+    if (a == APP_CAPSTEP || a == APP_RCTEST) {
+        Transient::enter(tft, a);
+        return;
+    }
+    if (a == APP_RESPONSE) {
+        Response::enter(tft);
+        return;
+    }
+    if (a >= APP_RESISTOR && a <= APP_WATCH) {
+        Workshop::enter(tft, a);
+        return;
+    }
     tft.setTextWrap(true);
     switch (a) {
-        case APP_TESTER: testerEnter(); break;
-        case APP_INSP:   inspEnter(); break;
-        case APP_LOG:    logEnter(); break;
+    case APP_TESTER:
+        testerEnter();
+        break;
+    case APP_INSP:
+        inspEnter();
+        break;
+    case APP_LOG:
+        logEnter();
+        break;
 #ifdef SCOPE_VIEW
-        case APP_SCOPE:  scopeEnter(); break;
+    case APP_SCOPE:
+        scopeEnter();
+        break;
 #endif
-        case APP_SET:    Settings::enter(tft, bufferIndex); break;
+    case APP_SET:
+        Settings::enter(tft, bufferIndex);
+        break;
 #ifdef DMM_APP
-        case APP_DMM:    dmmEnter(); break;
+    case APP_DMM:
+        dmmEnter();
+        break;
 #endif
 #ifndef NO_USB_SENDER
-        case APP_TTL:    Link::flush(100); Ttl::enter(tft, dataBuffer, bufferIndex); break;
+    case APP_TTL:
+        Link::flush(100);
+        Ttl::enter(tft, dataBuffer, bufferIndex);
+        break;
 #endif
-        default:         app = APP_MENU; Keys::sync(); Menu::draw(tft); break;
+    default:
+        app = APP_MENU;
+        Keys::sync();
+        Menu::draw(tft);
+        break;
     }
 }
 
 // From the app that runs to another: it gives back what it took, the next
 // takes what it needs.
 static void go(uint8_t to) {
-    if(to!=APP_MENU && to!=APP_SCOPE && to!=24 && to!=25)Lab::stopOutput();
+    if (to != APP_MENU && to != APP_SCOPE && to != APP_GENERATOR && to != APP_FFT)
+        Lab::stopOutput();
     leaveApp(app, to);
     enterApp(to);
 }
@@ -1030,8 +1257,8 @@ static void showFault() {
     tft.setTextSize(2);
     tft.setCursor(8, 8);
     tft.print(FW_NAME " v" FW_VERSION " \321\301\316\311");
-    const char* const name[] = { "stage", "CFSR", "HFSR", "BFAR", "PC" };
-    const uint32_t v[] = { probe.stage, probe.fault[0], probe.fault[1], probe.fault[2], probe.fault[4] };
+    const char* const name[] = {"stage", "CFSR", "HFSR", "BFAR", "PC"};
+    const uint32_t v[] = {probe.stage, probe.fault[0], probe.fault[1], probe.fault[2], probe.fault[4]};
     for (uint8_t i = 0; i < 5; i++) {
         tft.setCursor(8, 40 + i * 24);
         tft.print(name[i]);
@@ -1045,7 +1272,7 @@ static void showFault() {
 
 #ifndef RAM_RUN
 extern "C" const uint32_t t232_image[];
-static int8_t imageCheck(uint32_t& got);   // below
+static int8_t imageCheck(uint32_t& got); // below
 #endif
 
 // --- apre: the state for the page, and its commands ------------------------------
@@ -1054,33 +1281,40 @@ static int8_t imageCheck(uint32_t& got);   // below
 // to the page when it changes (Link::state compares), looked at ten times a
 // second; counters that move all the time are left out.
 static void stateJson(char* buf, uint16_t size) {
-    static const char* const APP[] = { "menu", "tester", "?", "sender", "settings", "insp", "logger", "?", "dmm", "logger", "resistor", "ohm", "divider", "led", "rail", "rc", "lc", "parallel", "pwm", "cap", "watch", "response","capstep","rctest","generator","fft","?","?","power","faults","?","events","can","decode" };
-    static const char* const VIEW[] = { "prot", "hex", "chars", "large", "teach", "health" };
+    static const char* const VIEW[] = {"prot", "hex", "chars", "large", "teach", "health"};
     Link::Json j(buf, size);
-    j.str("t", "state").num("panel",app).str("app", app < 34 ? APP[app] : "?");
+    j.str("t", "state").num("panel", app).str("app", Applications::wireName(app));
 #ifdef SCOPE_VIEW
-    if (app == APP_SCOPE) j.str("view", "scope").str("run", Scope::runState());
+    if (app == APP_SCOPE)
+        j.str("view", "scope").str("run", Scope::runState());
 #endif
     if (app == APP_TESTER) {
-        const char* run = snap == SNAP_OFF ? (running ? "run" : "hold")
-                        : (snap == SNAP_DONE || snap == SNAP_SHOWN) ? "snap" : "snapWait";
+        const char* run = snap == SNAP_OFF                            ? (running ? "run" : "hold")
+                          : (snap == SNAP_DONE || snap == SNAP_SHOWN) ? "snap"
+                                                                      : "snapWait";
         Rs232::Format f = Rs232::format();
-        char fmt[4] = { (char)('0' + f.dataBits), f.parity, (char)('0' + f.stopBits), 0 };
+        char fmt[4] = {(char)('0' + f.dataBits), f.parity, (char)('0' + f.stopBits), 0};
         uint32_t baud = Rs232::fixedBaud() ? Rs232::fixedBaud() : Rs232::stats().baud;
-        j.str("run", run).str("view", displayMode < 6 ? VIEW[displayMode] : "?")
-         .num("baud", (int32_t)baud).flag("auto", speedMode == SPEED_AUTO).flag("lock", speedMode == SPEED_LOCK)
-         .str("fmt", f.decided ? fmt : "").num("rateHz", (int32_t)Acq::sampleRate());
+        j.str("run", run)
+            .str("view", displayMode < 6 ? VIEW[displayMode] : "?")
+            .num("baud", (int32_t)baud)
+            .flag("auto", speedMode == SPEED_AUTO)
+            .flag("lock", speedMode == SPEED_LOCK)
+            .str("fmt", f.decided ? fmt : "")
+            .num("rateHz", (int32_t)Acq::sampleRate());
     }
     j.num("range", Frontend::range());
 #ifdef BATTERY
-    if (Battery::mv()) j.num("batMv", Battery::mv()).num("vddaMv", Battery::vddaMv());
+    if (Battery::mv())
+        j.num("batMv", Battery::mv()).num("vddaMv", Battery::vddaMv());
 #endif
     j.done();
 }
 
 static void sendState() {
     static uint32_t lastMs;
-    if (millis() - lastMs < 100) return;
+    if (millis() - lastMs < 100)
+        return;
     lastMs = millis();
     char b[200];
     stateJson(b, sizeof(b));
@@ -1093,18 +1327,13 @@ static void sendState() {
 static bool switchApp(const char* line) {
     char to[8] = "";
     Link::field(line, "to", to, sizeof(to));
-    uint8_t want = !strcmp(to, "insp") ? APP_INSP : !strcmp(to, "tester") ? APP_TESTER
-                 : !strcmp(to,"capstep") ? 22 : !strcmp(to,"rctest") ? 23 : !strcmp(to,"can") ? 32 : !strcmp(to,"decode") ? 33 : !strcmp(to,"set") ? APP_SET : !strcmp(to,"fft") ? 25 : !strcmp(to,"gen") ? 24 : !strcmp(to,"power") ? 28 : !strcmp(to,"fault") ? 29 : !strcmp(to,"events") ? 31 : !strcmp(to, "menu") ? APP_MENU : !strcmp(to, "logger") ? APP_LOG
-#ifdef DMM_APP
-                 : !strcmp(to, "dmm") ? APP_DMM
-#endif
-#ifdef SCOPE_VIEW
-                 : !strcmp(to, "scope") ? APP_SCOPE
-#endif
-                 : 0xFF;
-    if (want == 0xFF || app == APP_TTL) return false;
-    if (app == want) return true;
-    if (want == APP_TESTER) fromInsp = false;
+    uint8_t want = Applications::lookup(to);
+    if (want == 0xFF || app == APP_TTL)
+        return false;
+    if (app == want)
+        return true;
+    if (want == APP_TESTER)
+        fromInsp = false;
     go(want);
     return true;
 }
@@ -1112,25 +1341,38 @@ static bool switchApp(const char* line) {
 // The page's commands: what the keys do, where they would do it. Anything
 // else is answered "ok": false.
 #ifdef SCOPE_PROBE
-namespace ScopeProbe { bool command(const char* what, const char* line); }
+namespace ScopeProbe {
+bool command(const char* what, const char* line);
+}
 #endif
 static bool command(const char* what, const char* line) {
-    if(!strcmp(what,"lcd")){
-        if(Link::fieldNum(line,"p",-1)==21){pcLocal=false;return PC22::lcdCommand(line,app);}
-        if(!pcMode(app)||pcLocal)return false;
-        if((app==22||app==23)&&Transient::measuring())return false;
-        if(app!=APP_SCOPE)return PC22::lcdCommand(line,app);
+    if (!strcmp(what, "lcd")) {
+        if (Link::fieldNum(line, "p", -1) == 21) {
+            panel.local = false;
+            return PC22::lcdCommand(line, app);
+        }
+        if (!Applications::supported(app) || panel.local)
+            return false;
+        if ((app == APP_CAPSTEP || app == APP_RCTEST) && Transient::measuring())
+            return false;
+        if (app != APP_SCOPE)
+            return PC22::lcdCommand(line, app);
     }
 #ifdef SCOPE_PROBE
-    if (ScopeProbe::command(what, line)) return true;
+    if (ScopeProbe::command(what, line))
+        return true;
 #endif
 #ifdef SCOPE_VIEW
-    if (app == APP_SCOPE && Scope::command(what, line)) return true;
+    if (app == APP_SCOPE && Scope::command(what, line))
+        return true;
 #endif
     if (!strcmp(what, "get")) {
         char w[12] = "";
         Link::field(line, "what", w, sizeof(w));
-        if (!strcmp(w, "insp")) { Link::sendResult(); return true; }
+        if (!strcmp(w, "insp")) {
+            Link::sendResult();
+            return true;
+        }
         char b[200];
         stateJson(b, sizeof(b));
         Link::send(b);
@@ -1138,27 +1380,40 @@ static bool command(const char* what, const char* line) {
     }
     if (app == APP_TESTER) {
         if (!strcmp(what, "run")) {
-            Acq::pause(); snap = SNAP_OFF; running = true; Acq::resume();
+            Acq::pause();
+            snap = SNAP_OFF;
+            running = true;
+            Acq::resume();
             updateStatusBar();
             return true;
         }
         if (!strcmp(what, "hold")) {
-            if (snap != SNAP_OFF) return false;
+            if (snap != SNAP_OFF)
+                return false;
             running = false;
             updateStatusBar();
             return true;
         }
-        if (!strcmp(what, "snap")) { armSnap(); updateStatusBar(); return true; }
+        if (!strcmp(what, "snap")) {
+            armSnap();
+            updateStatusBar();
+            return true;
+        }
     }
-    if (app == APP_INSP && !strcmp(what, "again")) { Insp::again(tft); return true; }
-    if (!strcmp(what, "app")) return switchApp(line);
+    if (app == APP_INSP && !strcmp(what, "again")) {
+        Insp::again(tft);
+        return true;
+    }
+    if (!strcmp(what, "app"))
+        return switchApp(line);
     // "theme", "name": one of Settings' themes (any case): worn at once, the
     // app drawn again in it, and sent back as the theme message. Not kept in
     // flash (Settings keeps it); not in USB Sender (the port is its own).
     if (!strcmp(what, "theme")) {
         char name[12] = "";
         Link::field(line, "name", name, sizeof(name));
-        if (app == APP_TTL) return false;
+        if (app == APP_TTL)
+            return false;
         for (uint8_t i = 0; i < Theme::count(); i++)
             if (!strcasecmp(name, Theme::LIST[i].name)) {
                 Theme::idx = i;
@@ -1172,8 +1427,10 @@ static bool command(const char* what, const char* line) {
     // anything else (or nothing) on; "cmd": a function code (05xx, as the
     // rotary switch sends them), anything else is dropped.
     if (!strcmp(what, "meter")) {
-        if (Link::fieldNum(line, "on", 1) == 0) Meter::end();
-        else Meter::begin();
+        if (Link::fieldNum(line, "on", 1) == 0)
+            Meter::end();
+        else
+            Meter::begin();
         char c[8] = "";
         if (Meter::on() && Link::field(line, "cmd", c, sizeof(c)) && c[0])
             Meter::command((uint16_t)strtoul(c, nullptr, 16));
@@ -1184,13 +1441,18 @@ static bool command(const char* what, const char* line) {
     // "ms" (default 150; 1000 is a long press): the key as if pressed on the
     // case, in whatever screen is showing (Keys::inject).
     if (!strcmp(what, "key")) {
-        static const char* const NAME[Keys::COUNT] = { "up", "down", "left", "right", "ok", "mode", "auto", "run", "power" };
+        static const char* const NAME[Keys::COUNT] = {"up",   "down", "left", "right", "ok",
+                                                      "mode", "auto", "run",  "power"};
         char k[8] = "";
         Link::field(line, "k", k, sizeof(k));
         int32_t ms = Link::fieldNum(line, "ms", 150);
-        if (ms < 20 || ms > 3000) return false;
+        if (ms < 20 || ms > 3000)
+            return false;
         for (uint8_t i = 0; i < Keys::COUNT; i++)
-            if (!strcmp(k, NAME[i])) { Keys::inject(i, (uint16_t)ms); return true; }
+            if (!strcmp(k, NAME[i])) {
+                Keys::inject(i, (uint16_t)ms);
+                return true;
+            }
         return false;
     }
     // "peek", "a" and "n" (at most 128): memory read and sent back as hex in
@@ -1199,16 +1461,23 @@ static bool command(const char* what, const char* line) {
     // out of it), before anything is written there.
     if (!strcmp(what, "peek")) {
         uint32_t a = (uint32_t)Link::fieldNum(line, "a", -1);
-        int32_t  n = Link::fieldNum(line, "n", 0);
+        int32_t n = Link::fieldNum(line, "n", 0);
         bool inFlash = a >= 0x08000000u && a + (uint32_t)n <= 0x08100000u;
-        bool inRam   = a >= 0x20000000u && a + (uint32_t)n <= 0x20038000u;
-        if (n <= 0 || n > 128 || !(inFlash || inRam)) return false;
+        bool inRam = a >= 0x20000000u && a + (uint32_t)n <= 0x20038000u;
+        if (n <= 0 || n > 128 || !(inFlash || inRam))
+            return false;
         static const char HEX_[] = "0123456789abcdef";
         char b[48 + 2 * 128];
         int k = snprintf(b, sizeof(b), "{\"t\":\"mem\",\"a\":%lu,\"d\":\"", (unsigned long)a);
         const volatile uint8_t* m = (const volatile uint8_t*)a;
-        for (int32_t i = 0; i < n; i++) { uint8_t v = m[i]; b[k++] = HEX_[v >> 4]; b[k++] = HEX_[v & 15]; }
-        b[k++] = '"'; b[k++] = '}'; b[k] = 0;
+        for (int32_t i = 0; i < n; i++) {
+            uint8_t v = m[i];
+            b[k++] = HEX_[v >> 4];
+            b[k++] = HEX_[v & 15];
+        }
+        b[k++] = '"';
+        b[k++] = '}';
+        b[k] = 0;
         Link::send(b);
         return true;
     }
@@ -1240,7 +1509,7 @@ void setup() {
     uint8_t zx = Keys::down(Keys::DOWN) ? 1 : Keys::down(Keys::UP) ? 2 : 0;
 #endif
 
-    Config::load();                     // the theme, before anything is drawn
+    Config::load(); // the theme, before anything is drawn
     stage(101);
     tft.begin();
 #ifndef RAM_RUN
@@ -1252,7 +1521,7 @@ void setup() {
     dataBuffer[0] = 0;
 
 #ifdef USBCON
-    usbFix();                           // the receive path, made to work on this chip
+    usbFix(); // the receive path, made to work on this chip
     SerialUSB.begin();
 #endif
 
@@ -1264,10 +1533,10 @@ void setup() {
 #endif
     stage(104);
     Acq::begin(RATES[rateIdx]);
-    Acq::pause();                       // nothing is read until the inspector is started
+    Acq::pause(); // nothing is read until the inspector is started
     stage(105);
 
-    Menu::about(tft);                   // a second of About, then the menu
+    Menu::about(tft); // a second of About, then the menu
     uint32_t aboutMs = millis();
     stage(106);
     // started at 72 MHz with the screen set up there; now 240 (Probe.cpp)
@@ -1276,21 +1545,24 @@ void setup() {
     // from flash on battery every time (v0.06, 2026-10-29); after the keys
     // were let go, 0.47..1.1 s in, it started six times out of six (v0.08).
     // Whether the keys or the time is what matters is not known.
-    for (bool any = true; any || millis() - aboutMs < 1000; ) {
+    for (bool any = true; any || millis() - aboutMs < 1000;) {
         IWDG->KR = 0xAAAA;
         any = false;
-        for (uint8_t k = 0; k < Keys::COUNT; k++) if (Keys::down(k)) any = true;
+        for (uint8_t k = 0; k < Keys::COUNT; k++)
+            if (Keys::down(k))
+                any = true;
     }
     uint8_t clk = clock240();
-    tft.backlight(60);                  // its PWM counts from the clock
+    tft.backlight(60); // its PWM counts from the clock
 #ifdef CAL_OUT
-    CalOut::apply();                    // on the backlight's timer, or its own: after the clock
+    CalOut::apply(); // on the backlight's timer, or its own: after the clock
 #endif
 #ifdef NO_USB_SENDER
-    Gen::apply();                       // the generator, as Settings has it
+    Gen::apply(); // the generator, as Settings has it
 #endif
 #if defined(ZX) && !defined(RAM_RUN)
-    if (zx) Zx::run(tft, powerOff, (uint8_t)(zx - 1));     // never returns
+    if (zx)
+        Zx::run(tft, powerOff, (uint8_t)(zx - 1)); // never returns
 #endif
     Acq::setSampleRate(RATES[rateIdx]);
 #ifndef RAM_RUN
@@ -1301,33 +1573,47 @@ void setup() {
     // start has something to say, which is said on the menu.
     bool trouble = clk != 0;
 #ifndef RAM_RUN
-    if (Menu::image < 0) trouble = true;
+    if (Menu::image < 0)
+        trouble = true;
 #endif
     bool toLog = Config::startup == Config::START_LOG;
-    if (trouble || Config::startup == Config::START_MENU || (toLog && Menu::ITEM_LOG < 0)) go(APP_MENU);
-    else if (toLog) go(APP_LOG);
+    if (trouble || Config::startup == Config::START_MENU || (toLog && Menu::ITEM_LOG < 0))
+        go(APP_MENU);
+    else if (toLog)
+        go(APP_LOG);
 #ifdef DMM_APP
-    else if (Config::startup == Config::START_DMM) go(APP_DMM);
+    else if (Config::startup == Config::START_DMM)
+        go(APP_DMM);
 #endif
-    else go(APP_INSP);
+    else
+        go(APP_INSP);
 #ifndef RAM_RUN
-    if (Menu::image < 0) {              // part of the tester did not arrive: said, with what was found
+    if (Menu::image < 0) { // part of the tester did not arrive: said, with what was found
         tft.setTextSize(1);
         tft.setTextColor(0xFFFF, 0xF800);
         tft.setCursor(4, 218);
-        tft.print(" \316\301\320\300\307 CRC "); tft.print(crc, HEX); tft.print(", \315\323\306\315\316 "); tft.print(t232_image[1], HEX);
-        tft.print(", "); tft.print(t232_image[0]); tft.print(" \301\300\311\322 ");
+        tft.print(" \316\301\320\300\307 CRC ");
+        tft.print(crc, HEX);
+        tft.print(", \315\323\306\315\316 ");
+        tft.print(t232_image[1], HEX);
+        tft.print(", ");
+        tft.print(t232_image[0]);
+        tft.print(" \301\300\311\322 ");
     }
 #endif
-    if (clk) {                          // a wait gave up (Probe.cpp): said, the unit left on
+    if (clk) { // a wait gave up (Probe.cpp): said, the unit left on
         tft.setTextSize(1);
         tft.setTextColor(0xFFFF, 0xF800);
         tft.setCursor(4, 230);
-        tft.print(" 240 MHz \316\306\310\304\300\315\310\305 "); tft.print(clk); tft.print(" \321\301\316\311 CR "); tft.print(RCC->CR, HEX); tft.print(' ');
+        tft.print(" 240 MHz \316\306\310\304\300\315\310\305 ");
+        tft.print(clk);
+        tft.print(" \321\301\316\311 CR ");
+        tft.print(RCC->CR, HEX);
+        tft.print(' ');
     }
     stage(107);
-    Link::onCommand(command);           // the page's commands (apre protocol 1)
-    probe.magic = kMagicRun;            // for the RAM loader
+    Link::onCommand(command); // the page's commands (apre protocol 1)
+    probe.magic = kMagicRun;  // for the RAM loader
 }
 
 static bool testerLoop();
@@ -1343,20 +1629,22 @@ extern "C" const uint32_t t232_fnirsi_main[], t232_image[];
 
 static int8_t imageCheck(uint32_t& got) {
     const uint32_t len = t232_image[0], want = t232_image[1];
-    if (len == 0xFFFFFFFF || len > 0x100000) return 0;
+    if (len == 0xFFFFFFFF || len > 0x100000)
+        return 0;
     const uint8_t* p = (const uint8_t*)g_pfnVectors;
     const uint8_t* skip1 = (const uint8_t*)t232_fnirsi_main;
     const uint8_t* skip2 = (const uint8_t*)t232_image;
-    static const uint32_t T[16] = {
-        0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
-        0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C };
+    static const uint32_t T[16] = {0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4,
+                                   0x4DB26158, 0x5005713C, 0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C,
+                                   0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C};
     uint32_t crc = 0xFFFFFFFF;
     for (uint32_t i = 0; i < len; i++) {
         const uint8_t* a = p + i;
         uint8_t b = (a >= skip1 && a < skip1 + 4) || (a >= skip2 && a < skip2 + 8) ? 0xFF : *a;
         crc = T[(crc ^ b) & 15] ^ (crc >> 4);
         crc = T[(crc ^ (b >> 4)) & 15] ^ (crc >> 4);
-        if (!(i & 0x3FFF)) IWDG->KR = 0xAAAA;
+        if (!(i & 0x3FFF))
+            IWDG->KR = 0xAAAA;
     }
     got = ~crc;
     return got == want ? 1 : -1;
@@ -1369,10 +1657,10 @@ static void powerOff() {
     tft.backlight(0);
     tft.fillScreen(0);
 #if defined(BOARD_210)
-    GPIOA->BRR = 1u << 3;           // PA3: the DST-210's power hold, and PB12 (FNIRSI 0x0801DB98)
+    GPIOA->BRR = 1u << 3; // PA3: the DST-210's power hold, and PB12 (FNIRSI 0x0801DB98)
     GPIOB->BRR = 1u << 12;
 #else
-    GPIOD->BRR = 1u << 3;           // PD3: the DSO-510's power hold (FNIRSI 0x0801B7FC)
+    GPIOD->BRR = 1u << 3; // PD3: the DSO-510's power hold (FNIRSI 0x0801B7FC)
 #endif
     // Then a reset, once the power key has been let go for a tenth of a
     // second; the bootloader, finding it up, leaves the unit off. Staying in
@@ -1391,96 +1679,29 @@ static void powerOff() {
 }
 #endif
 
-static bool pcRun;
-static bool panelPoll(){
-    pcRun=false;
-    auto& screen=PC22::buffer();
-    if(!Link::fast())pcLocal=false;
-    if(!pcMode(app))return false;
-    static uint32_t last;
-    if(Link::fast() && millis()-last>=250 && Link::room()>600){
-        last=millis();
-        if(app==24)Lab::reportPC();
-        if(app==22||app==23)Transient::reportPC();
-        if(app==28||app==29||app==31)Diagnostics::reportPC();
-    }
-    bool hazard=false;
-#ifdef DMM_APP
-    hazard=(app==APP_DMM||app==APP_LOG||app==28||app==29||app==31)&&Dmm::hazard();
-#endif
-    // Only the physical switch can confirm a displayed step. Ignore injected USB keys.
-    static bool armed,pressed;
-    static uint32_t since;
-    static int ticket,painted;
-    if(painted!=PC22::token()){
-        armed=pressed=false;
-        painted=PC22::token();
-        since=millis();
-    }
-    if(!screen.visible || !Link::fast() || millis()-screen.last>3000){
-        armed=pressed=false;since=millis();
-    }else{
-        bool ok=Keys::physical(Keys::OK);
-        if(!ok){
-            if(pressed && millis()-since>=40 && millis()-since<700 && ticket && ticket==PC22::token()){
-                char b[80];snprintf(b,sizeof b,"{\"t\":\"panelkey\",\"k\":%d,\"a\":%d}",ticket,app);
-                Link::send(b);
-            }
-            if(pressed)since=millis();
-            pressed=false;armed=millis()-since>100;
-        }else if(armed&&!pressed){
-            pressed=true;since=millis();ticket=PC22::token();
-        }
-    }
-    if((screen.ready||screen.visible) && (hazard || Keys::physical(Keys::MODE) || Keys::physical(Keys::RUN))){
-        pcRun=Keys::physical(Keys::RUN) && (app==APP_SCOPE || (app==24&&Lab::active()) ||
-            ((app==22||app==23)&&Transient::measuring()) || ((app==29||app==31)&&Diagnostics::recording()));
-        pcLocal=true;screen.ready=false;screen.last=millis()-4000;
-        Link::send("{\"t\":\"panellocal\"}");
-        Keys::sync();
-    }
-    if(app!=APP_SCOPE){
-        bool restore=false;
-        bool excite=(app==22||app==23)&&Transient::measuring();
-        PC22::paintDesktop(tft,restore,!pcLocal&&!hazard&&!excite,Lab::active()?
-            "RusXray   /   PC       OUT ON           USB":"RusXray   /   PC                        USB");
-        if(restore){
-            tft.setTextWrap(false);
-            if(app==APP_TESTER)redrawAll();
-            if(app==APP_LOG)Logger::restorePC(tft);
-#ifdef DMM_APP
-            if(app==APP_DMM)MeterView::restorePC(tft);
-#endif
-            if(app==24||app==25)Lab::restorePC(tft);
-            if(app==22||app==23)Transient::restorePC(tft);
-            if(app==28||app==29||app==31)Diagnostics::restorePC(tft);
-            if(app==32||app==33)Bus19::restorePC(tft);
-            tft.rxDirty=true;Keys::sync();
-        }
-    }
-    return screen.visible && !pcLocal && Link::fast() && millis()-screen.last<=3000;
-}
-
 void loop() {
     static bool looped = false;
-    if (!looped) { looped = true; stage(200); }
+    if (!looped) {
+        looped = true;
+        stage(200);
+    }
     Lab::tick();
     Beep::poll();
-    if (app != APP_TTL) {               // the results to the page on the PC; USB Sender has the port to itself
+    if (app != APP_TTL) { // the results to the page on the PC; USB Sender has the port to itself
         sendState();
         Link::poll();
 #ifndef NO_METER
         Meter::poll();
 #endif
 #ifdef DMM_APP
-        Dmm::poll();                    // the meter's readings as a measurement, whichever app shows them
+        Dmm::poll(); // the meter's readings as a measurement, whichever app shows them
 #endif
     }
-    IWDG->KR = 0xAAAA;                  // the FNIRSI firmware started it; it cannot be stopped
+    IWDG->KR = 0xAAAA; // the FNIRSI firmware started it; it cannot be stopped
     probe.loops++;
     probe.ms = millis();
 #ifdef USBCON
-    usbWatch();                         // a control request left unanswered: off USB and back
+    usbWatch(); // a control request left unanswered: off USB and back
 #endif
 
 #ifndef RAM_RUN
@@ -1490,8 +1711,10 @@ void loop() {
     // is fed till then; a reset would start FNIRSI.
     static uint32_t powerSince = 0;
     if (!Pins::read(PIN_POWER_KEY)) {
-        if (!powerSince) powerSince = millis() | 1;
-        else if (millis() - powerSince > 2000) powerOff();
+        if (!powerSince)
+            powerSince = millis() | 1;
+        else if (millis() - powerSince > 2000)
+            powerOff();
     } else {
         powerSince = 0;
     }
@@ -1499,13 +1722,20 @@ void loop() {
     // Auto off (Settings): any key down, anything new in the buffer, or a
     // new result of the inspector, is the unit being used.
     static uint32_t usedMs = 0, usedResults = 0;
-    static int      usedLen = 0;
+    static int usedLen = 0;
     bool used = bufferIndex != usedLen || Insp::results() != usedResults;
-    for (uint8_t k = 0; k < Keys::COUNT && !used; k++) used = Keys::down(k);
-    if (used) { usedMs = millis(); usedLen = bufferIndex; usedResults = Insp::results(); }
-    if(Diagnostics::recording() || Link::fast())usedMs=millis();
+    for (uint8_t k = 0; k < Keys::COUNT && !used; k++)
+        used = Keys::down(k);
+    if (used) {
+        usedMs = millis();
+        usedLen = bufferIndex;
+        usedResults = Insp::results();
+    }
+    if (Diagnostics::recording() || Link::fast())
+        usedMs = millis();
     uint32_t offMs = Config::autoOffMs();
-    if (offMs && millis() - usedMs > offMs) powerOff();
+    if (offMs && millis() - usedMs > offMs)
+        powerOff();
 #endif
 
 #ifdef BATTERY
@@ -1520,123 +1750,214 @@ void loop() {
         tft.setCursor(52, 100);
         tft.print("\301\300\322\300\320\305\337 \320\300\307\320\337\306\305\315\300");
         uint32_t t0 = millis();
-        while (millis() - t0 < 2000) IWDG->KR = 0xAAAA;
+        while (millis() - t0 < 2000)
+            IWDG->KR = 0xAAAA;
 #ifndef RAM_RUN
         powerOff();
 #endif
     }
 #endif
 
-    bool pc=panelPoll();
-    if(pc){
-        Keys::route(-1,Keys::SHORT);
-        tft.pcMute=app!=APP_SCOPE;
-    }else if(RX::begin(app)){go(APP_MENU);return;}
-    if(pcRun)Keys::route(Keys::RUN,Keys::SHORT);
+    bool pc = panel.poll(tft, app, redrawAll);
+    if (pc) {
+        Keys::route(-1, Keys::SHORT);
+        tft.pcMute = app != APP_SCOPE;
+    } else if (RX::begin(app)) {
+        go(APP_MENU);
+        return;
+    }
+    if (panel.forwardRun)
+        Keys::route(Keys::RUN, Keys::SHORT);
     switch (app) {
-        case 32:case 33:Bus19::poll(tft);break;
-        case 28:case 29:case 31:Diagnostics::poll(tft);break;
-        case 24:case 25:Lab::poll(tft);break;
-        case 22:case 23:Transient::poll(tft);break;
-        case 21: Response::poll(tft);break;
-        case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19: case 20:
-            if(!Workshop::poll(tft)) go(APP_MENU);
+    case APP_CAN:
+    case APP_DECODE:
+        Bus19::poll(tft);
+        break;
+    case APP_POWER:
+    case APP_FAULTS:
+    case APP_EVENTS:
+        Diagnostics::poll(tft);
+        break;
+    case APP_GENERATOR:
+    case APP_FFT:
+        Lab::poll(tft);
+        break;
+    case APP_CAPSTEP:
+    case APP_RCTEST:
+        Transient::poll(tft);
+        break;
+    case APP_RESPONSE:
+        Response::poll(tft);
+        break;
+    case APP_RESISTOR:
+    case APP_OHM:
+    case APP_DIVIDER:
+    case APP_LED:
+    case APP_RAIL:
+    case APP_RC:
+    case APP_LC:
+    case APP_PARALLEL:
+    case APP_PWM:
+    case APP_CAP:
+    case APP_WATCH:
+        if (!Workshop::poll(tft))
+            go(APP_MENU);
+        break;
+    case APP_MENU: {
+        if (Lab::active() && Keys::hit(Keys::RUN)) {
+            Lab::stopOutput();
+            Menu::draw(tft);
+        }
+        int8_t pick = Menu::poll(tft);
+        if (Lab::active())
+            Menu::outputBadge(tft, Lab::frequency());
+        if (pick < 0)
             break;
-        case APP_MENU: {
-            if(Lab::active()&&Keys::hit(Keys::RUN)){Lab::stopOutput();Menu::draw(tft);}
-            int8_t pick = Menu::poll(tft);
-            if(Lab::active())Menu::outputBadge(tft,Lab::frequency());
-            if (pick < 0) break;
-            if(pick==30){smartStart=true;go(APP_INSP);break;}
-            if(pick==28||pick==29||pick==31||pick==32||pick==33){go(pick);break;}
-            if(pick==26){Lab::stopOutput();signalVoltage=true;Meter::begin();go(APP_INSP);break;}
-            if(pick==27){Lab::stopOutput();fromInsp=false;ttlPreset(5);go(APP_TESTER);break;}
-            if (pick>=10 && pick<=25){go(pick);break;}
-            if (pick == Menu::ITEM_TESTER)    { fromInsp = false; go(APP_TESTER); }
-            else if (pick == Menu::ITEM_INSP) go(APP_INSP);
-            else if (pick == Menu::ITEM_LOCK) {
-                // the tester held at 9600 8N1 (L): nothing learnt, the shape
-                // is not taken from the line
-                fromInsp = false;
-                lockBaud = 9600;
-                lockFmt.dataBits = 8; lockFmt.parity = 'N'; lockFmt.stopBits = 1;
-                speedMode = SPEED_LOCK;
-                applySpeedMode();
-                updateStatusBar();
-                go(APP_TESTER);
-            }
-            else if (pick == Menu::ITEM_SET)  go(APP_SET);
-            else if (pick == Menu::ITEM_LOG)  go(APP_LOG);
-            else if (pick == Menu::ITEM_SCOPE) go(APP_SCOPE);
-            else if (pick == Menu::ITEM_DMM)  go(APP_DMM);
+        if (pick == 30) {
+            smartStart = true;
+            go(APP_INSP);
+            break;
+        }
+        if (pick == 28 || pick == 29 || pick == 31 || pick == 32 || pick == 33) {
+            go(pick);
+            break;
+        }
+        if (pick == 26) {
+            Lab::stopOutput();
+            signalVoltage = true;
+            Meter::begin();
+            go(APP_INSP);
+            break;
+        }
+        if (pick == 27) {
+            Lab::stopOutput();
+            fromInsp = false;
+            ttlPreset(5);
+            go(APP_TESTER);
+            break;
+        }
+        if (pick >= 10 && pick <= 25) {
+            go(pick);
+            break;
+        }
+        if (pick == Menu::ITEM_TESTER) {
+            fromInsp = false;
+            go(APP_TESTER);
+        } else if (pick == Menu::ITEM_INSP)
+            go(APP_INSP);
+        else if (pick == Menu::ITEM_LOCK) {
+            // the tester held at 9600 8N1 (L): nothing learnt, the shape
+            // is not taken from the line
+            fromInsp = false;
+            lockBaud = 9600;
+            lockFmt.dataBits = 8;
+            lockFmt.parity = 'N';
+            lockFmt.stopBits = 1;
+            speedMode = SPEED_LOCK;
+            applySpeedMode();
+            updateStatusBar();
+            go(APP_TESTER);
+        } else if (pick == Menu::ITEM_SET)
+            go(APP_SET);
+        else if (pick == Menu::ITEM_LOG)
+            go(APP_LOG);
+        else if (pick == Menu::ITEM_SCOPE)
+            go(APP_SCOPE);
+        else if (pick == Menu::ITEM_DMM)
+            go(APP_DMM);
 #ifndef NO_USB_SENDER
-            else if (pick == Menu::ITEM_TTL)  go(APP_TTL);
+        else if (pick == Menu::ITEM_TTL)
+            go(APP_TTL);
 #endif
-            break;
-        }
+        break;
+    }
 #ifndef NO_USB_SENDER
-        case APP_TTL:
-            if (!Ttl::poll(tft, dataBuffer, bufferIndex)) go(APP_MENU);
-            break;
+    case APP_TTL:
+        if (!Ttl::poll(tft, dataBuffer, bufferIndex))
+            go(APP_MENU);
+        break;
 #endif
-        case APP_SET: {
-            uint8_t r = Settings::poll(tft);
-            if (r == Settings::ERASE)      { eraseBuffer(); Settings::erased(tft); }
-            else if (r == Settings::LEAVE) go(APP_MENU);
+    case APP_SET: {
+        uint8_t r = Settings::poll(tft);
+        if (r == Settings::ERASE) {
+            eraseBuffer();
+            Settings::erased(tft);
+        } else if (r == Settings::LEAVE)
+            go(APP_MENU);
+        break;
+    }
+    case APP_TESTER:
+        if (!testerLoop())
+            go(APP_MENU);
+        break;
+    case APP_INSP: {
+        uint8_t r = Insp::poll(tft);
+        if (r == Insp::MENU)
+            go(APP_MENU);
+        else if (r == Insp::TESTER)
+            inspToTester(MODE_PROT);
+        else if (r == Insp::TESTER_TEACH)
+            inspToTester(MODE_TEACH);
+        else if (r == Insp::TESTER_HEALTH)
+            inspToTester(MODE_HEALTH);
+        break;
+    }
+    case APP_LOG:
+        switch (Logger::poll(tft)) {
+        case Logger::MENU:
+            go(APP_MENU);
             break;
-        }
-        case APP_TESTER:
-            if (!testerLoop()) go(APP_MENU);
-            break;
-        case APP_INSP: {
-            uint8_t r = Insp::poll(tft);
-            if (r == Insp::MENU)        go(APP_MENU);
-            else if (r == Insp::TESTER) inspToTester(MODE_PROT);
-            else if (r == Insp::TESTER_TEACH) inspToTester(MODE_TEACH);
-            else if (r == Insp::TESTER_HEALTH) inspToTester(MODE_HEALTH);
-            break;
-        }
-        case APP_LOG:
-            switch (Logger::poll(tft)) {
-                case Logger::MENU: go(APP_MENU); break;
-                case Logger::OTHER:             // MODE: Logger, scope, DMM, Logger...
+        case Logger::OTHER: // MODE: Logger, scope, DMM, Logger...
 #if defined(SCOPE_VIEW)
-                    go(APP_SCOPE);
+            go(APP_SCOPE);
 #elif defined(DMM_APP)
-                    go(APP_DMM);
+            go(APP_DMM);
 #else
-                    go(APP_MENU);
+            go(APP_MENU);
 #endif
-                    break;
-                default: break;
-            }
             break;
-#ifdef SCOPE_VIEW
-        case APP_SCOPE: {
-            uint8_t ok = Keys::press(Keys::OK);
-            if (ok == Keys::LONG) go(APP_MENU);
-#ifdef DMM_APP
-            else if (Keys::hit(Keys::MODE)) go(APP_DMM);
-#else
-            else if (Keys::hit(Keys::MODE)) go(APP_LOG);
-#endif
-            else Scope::poll(tft, ok);
+        default:
             break;
         }
+        break;
+#ifdef SCOPE_VIEW
+    case APP_SCOPE: {
+        uint8_t ok = Keys::press(Keys::OK);
+        if (ok == Keys::LONG)
+            go(APP_MENU);
+#ifdef DMM_APP
+        else if (Keys::hit(Keys::MODE))
+            go(APP_DMM);
+#else
+        else if (Keys::hit(Keys::MODE))
+            go(APP_LOG);
+#endif
+        else
+            Scope::poll(tft, ok);
+        break;
+    }
 #endif
 #ifdef DMM_APP
-        case APP_DMM:
-            switch (MeterView::poll(tft)) {
-                case MeterView::MENU:   go(APP_MENU); break;
-                case MeterView::LOGGER: go(APP_LOG); break;
-                default: break;
-            }
+    case APP_DMM:
+        switch (MeterView::poll(tft)) {
+        case MeterView::MENU:
+            go(APP_MENU);
             break;
+        case MeterView::LOGGER:
+            go(APP_LOG);
+            break;
+        default:
+            break;
+        }
+        break;
 #endif
     }
-    tft.pcMute=false;
-    if(pc){Keys::route(-1,0);Keys::sync();}
-    else RX::finish(tft,app);
+    tft.pcMute = false;
+    if (pc) {
+        Keys::route(-1, 0);
+        Keys::sync();
+    } else
+        RX::finish(tft, app);
 }
 
 // One turn of the inspector. False: OK was held, back to the menu.
@@ -1646,59 +1967,70 @@ static bool testerLoop() {
         Health::poll(tft);
     } else {
 #ifndef DEMO_SIGNAL
-    if (running && Acq::interruptDriven()) {
-        drainDecoder();
-        if (snapReady) {
-            snapReady = false;
-            if (wavesShown()) paintWaves();
-            Link::wave(waveSnap, waveN, Acq::sampleRate(), "tester", "live", true);   // the page on the PC
-            lastWaveMs = millis();
-        } else if (!wantSnap && snap == SNAP_OFF
-                   && ((wavesShown() && (millis() - lastWaveMs) >= waveEveryMs()) || Link::wantsWave())) {
-            wantSnap = true;
-        }
-    } else
-#endif
-    if (running) {
-        uint16_t n;
-        bool over = false;
-#ifdef DEMO_SIGNAL
-        const uint16_t* half = demoBlock(n, Acq::sampleRate());
-        delay(2);                       // roughly the pace of a real block
-#else
-        const uint16_t* half = Acq::readyHalf(n, over);
-#endif
-        if (half) {
-            if (over) Rs232::noteOverrun();
-            Rs232::feed(half, n, Acq::sampleRate());
+        if (running && Acq::interruptDriven()) {
             drainDecoder();
+            if (snapReady) {
+                snapReady = false;
+                if (wavesShown())
+                    paintWaves();
+                Link::wave(waveSnap, waveN, Acq::sampleRate(), "tester", "live", true); // the page on the PC
+                lastWaveMs = millis();
+            } else if (!wantSnap && snap == SNAP_OFF &&
+                       ((wavesShown() && (millis() - lastWaveMs) >= waveEveryMs()) || Link::wantsWave())) {
+                wantSnap = true;
+            }
+        } else
+#endif
+            if (running) {
+            uint16_t n;
+            bool over = false;
+#ifdef DEMO_SIGNAL
+            const uint16_t* half = demoBlock(n, Acq::sampleRate());
+            delay(2); // roughly the pace of a real block
+#else
+            const uint16_t* half = Acq::readyHalf(n, over);
+#endif
+            if (half) {
+                if (over)
+                    Rs232::noteOverrun();
+                Rs232::feed(half, n, Acq::sampleRate());
+                drainDecoder();
 
-            // Painted here rather than later: the bit marks and the byte
-            // positions belong to the feed just done, and the next one would
-            // replace them.
-            uint32_t now = millis();
-            if (snap != SNAP_OFF) {
-                snapBlock(half, n, over);
-            } else if (wavesShown() && (now - lastWaveMs) >= waveEveryMs()) {
-                lastWaveMs = now;
-                waveN = n > (uint16_t)(Acq::BUF_LEN / 2) ? (uint16_t)(Acq::BUF_LEN / 2) : n;
-                memcpy(waveSnap, half, (size_t)waveN * sizeof(uint16_t));
-                Rs232::latchView();
-                paintWaves();
+                // Painted here rather than later: the bit marks and the byte
+                // positions belong to the feed just done, and the next one would
+                // replace them.
+                uint32_t now = millis();
+                if (snap != SNAP_OFF) {
+                    snapBlock(half, n, over);
+                } else if (wavesShown() && (now - lastWaveMs) >= waveEveryMs()) {
+                    lastWaveMs = now;
+                    waveN = n > (uint16_t)(Acq::BUF_LEN / 2) ? (uint16_t)(Acq::BUF_LEN / 2) : n;
+                    memcpy(waveSnap, half, (size_t)waveN * sizeof(uint16_t));
+                    Rs232::latchView();
+                    paintWaves();
+                }
             }
         }
     }
-    }
 
-    if (snap == SNAP_DONE) showSnap();
-    int preset=Keys::hit(54)?5:Keys::hit(30)?1:Keys::hit(55)?ttlIndex+5:Keys::hit(56)?ttlIndex+1:-1;
-    if(preset>=0){ttlPreset(preset);redrawAll();}
+    if (snap == SNAP_DONE)
+        showSnap();
+    int preset = Keys::hit(54)   ? 5
+                 : Keys::hit(30) ? 1
+                 : Keys::hit(55) ? ttlIndex + 5
+                 : Keys::hit(56) ? ttlIndex + 1
+                                 : -1;
+    if (preset >= 0) {
+        ttlPreset(preset);
+        redrawAll();
+    }
     // MODE changes the view; held while a capture is awaited, it sends the
     // made-up message below instead of waiting for a real one.
     uint8_t mode = Keys::press(Keys::MODE);
-    if(Keys::hit(31)){
-        uint8_t m=displayMode;
-        for(int i=1;i<NUM_MODES;i++)m=nextMode(m);
+    if (Keys::hit(31)) {
+        uint8_t m = displayMode;
+        for (int i = 1; i < NUM_MODES; i++)
+            m = nextMode(m);
         setMode(m);
     }
     if (mode == Keys::SHORT) {
@@ -1709,15 +2041,15 @@ static bool testerLoop() {
 
     if (Keys::hit(Keys::RUN)) {
         if (displayMode == MODE_HEALTH) {
-            Health::restart(tft);                   // the figures start again
+            Health::restart(tft); // the figures start again
         } else if (snap == SNAP_OFF && running) {
-            running = false;                        // RUN -> HOLD
+            running = false; // RUN -> HOLD
             updateStatusBar();
         } else if (snap == SNAP_OFF || snap == SNAP_SHOWN) {
-            armSnap();                              // HOLD -> SNAP, or once more
+            armSnap(); // HOLD -> SNAP, or once more
         } else {
-            Acq::pause();                           // still waiting -> RUN
-            snap    = SNAP_OFF;
+            Acq::pause(); // still waiting -> RUN
+            snap = SNAP_OFF;
             running = true;
             Acq::resume();
             updateStatusBar();
@@ -1728,72 +2060,79 @@ static bool testerLoop() {
     // character of it to the next instead of changing the range.
     if (displayMode == MODE_TEACH && !running) {
         int8_t d = Keys::hit(Keys::RIGHT) ? 1 : Keys::hit(Keys::LEFT) ? -1 : 0;
-        if (d && Teach::step(d)) Teach::draw(tft, waveSnap, waveN, true);
+        if (d && Teach::step(d))
+            Teach::draw(tft, waveSnap, waveN, true);
     } else {
-    if (Keys::hit(Keys::RIGHT)) {
-        if (Frontend::range() < Frontend::RANGE_MAX) {
-            Frontend::setRange((uint8_t)(Frontend::range() + 1));
-            relearn();
+        if (Keys::hit(Keys::RIGHT)) {
+            if (Frontend::range() < Frontend::RANGE_MAX) {
+                Frontend::setRange((uint8_t)(Frontend::range() + 1));
+                relearn();
+            }
+            updateStatusBar();
+            if (displayMode == MODE_HEALTH)
+                Health::restart(tft);
         }
-        updateStatusBar();
-        if (displayMode == MODE_HEALTH) Health::restart(tft);
-    }
 
-    if (Keys::hit(Keys::LEFT)) {
-        if (Frontend::range() > 0) {
-            Frontend::setRange((uint8_t)(Frontend::range() - 1));
-            relearn();
+        if (Keys::hit(Keys::LEFT)) {
+            if (Frontend::range() > 0) {
+                Frontend::setRange((uint8_t)(Frontend::range() - 1));
+                relearn();
+            }
+            updateStatusBar();
+            if (displayMode == MODE_HEALTH)
+                Health::restart(tft);
         }
-        updateStatusBar();
-        if (displayMode == MODE_HEALTH) Health::restart(tft);
-    }
     }
 
     // In the teaching view up and down move the threshold instead of the rate.
     if (displayMode == MODE_TEACH) {
         int8_t d = Keys::hit(Keys::UP) ? 1 : Keys::hit(Keys::DOWN) ? -1 : 0;
-        if (d) moveThreshold(d);
-    } else if (displayMode != MODE_HEALTH) {        // the health view keeps its own rate
-    if (Keys::hit(Keys::UP)) {
-        if (rateIdx + 1 < (uint8_t)(sizeof(RATES) / sizeof(RATES[0]))) {
-            rateIdx++;
-            Acq::setSampleRate(RATES[rateIdx]);
-            Acq::pause();
-            Rs232::reset();
-            Acq::resume();
+        if (d)
+            moveThreshold(d);
+    } else if (displayMode != MODE_HEALTH) { // the health view keeps its own rate
+        if (Keys::hit(Keys::UP)) {
+            if (rateIdx + 1 < (uint8_t)(sizeof(RATES) / sizeof(RATES[0]))) {
+                rateIdx++;
+                Acq::setSampleRate(RATES[rateIdx]);
+                Acq::pause();
+                Rs232::reset();
+                Acq::resume();
+            }
+            updateStatusBar();
         }
-        updateStatusBar();
-    }
 
-    if (Keys::hit(Keys::DOWN)) {
-        if (rateIdx > 0) {
-            rateIdx--;
-            Acq::setSampleRate(RATES[rateIdx]);
-            Acq::pause();
-            Rs232::reset();
-            Acq::resume();
+        if (Keys::hit(Keys::DOWN)) {
+            if (rateIdx > 0) {
+                rateIdx--;
+                Acq::setSampleRate(RATES[rateIdx]);
+                Acq::pause();
+                Rs232::reset();
+                Acq::resume();
+            }
+            updateStatusBar();
         }
-        updateStatusBar();
-    }
     }
 
     // AUTO changes the speed when let go; held in the teaching view, it gives
     // the threshold back to the middle of the levels.
     uint8_t autoKey = Keys::press(Keys::AUTO);
     if (autoKey == Keys::SHORT) {
-        Rs232::Stats  ls = Rs232::stats();
+        Rs232::Stats ls = Rs232::stats();
         Rs232::Format lf = Rs232::format();
         if (speedMode == SPEED_AUTO && ls.locked && ls.baud && lf.decided) {
-            lockBaud = ls.baud;             // A has found the line: L keeps it
-            lockFmt  = lf;
+            lockBaud = ls.baud; // A has found the line: L keeps it
+            lockFmt = lf;
             speedMode = SPEED_LOCK;
         } else {
-            speedMode = speedMode == SPEED_9600 ? SPEED_19200 : speedMode == SPEED_19200 ? SPEED_AUTO : SPEED_9600;
+            speedMode = speedMode == SPEED_9600    ? SPEED_19200
+                        : speedMode == SPEED_19200 ? SPEED_AUTO
+                                                   : SPEED_9600;
         }
         applySpeedMode();
         updateStatusBar();
-        if (displayMode == MODE_TEACH) Teach::draw(tft, waveSnap, waveN, !running);
-        if (displayMode == MODE_HEALTH) {           // the speed mode set its own rate
+        if (displayMode == MODE_TEACH)
+            Teach::draw(tft, waveSnap, waveN, !running);
+        if (displayMode == MODE_HEALTH) { // the speed mode set its own rate
             Acq::setSampleRate(Health::SAMPLE_HZ);
             Acq::discard();
             Health::restart(tft);
@@ -1805,34 +2144,40 @@ static bool testerLoop() {
     // OK held goes back to the menu, so a short press is acted on when the
     // button comes up, not when it goes down.
     uint8_t ok = Keys::press(Keys::OK);
-    if (ok == Keys::LONG) return false;
+    if (ok == Keys::LONG)
+        return false;
     if (ok == Keys::SHORT) {
-        Rs232::setInverted(!Rs232::inverted());   // RS232 swing, or plain TTL
+        Rs232::setInverted(!Rs232::inverted()); // RS232 swing, or plain TTL
         relearn();
         updateStatusBar();
-        if (displayMode == MODE_HEALTH) Health::restart(tft);
+        if (displayMode == MODE_HEALTH)
+            Health::restart(tft);
     }
 
     if (Keys::hit(Keys::RELEARN)) {
         Acq::pause();
-        Rs232::reset();                     // measure the speed and shape again
+        Rs232::reset(); // measure the speed and shape again
         Acq::resume();
         updateStatusBar();
-        if (displayMode == MODE_HEALTH) Health::restart(tft);
+        if (displayMode == MODE_HEALTH)
+            Health::restart(tft);
     }
 
     // Nothing is painted while a picture is awaited or being filled: above
     // IRQ_MAX_HZ the halves are fetched by this loop, and one that went by
     // during a repaint would cut the picture short.
-    if (snap == SNAP_ARMED || snap == SNAP_FILL || snap == SNAP_TAIL) return true;
+    if (snap == SNAP_ARMED || snap == SNAP_FILL || snap == SNAP_TAIL)
+        return true;
 
     autoRate();
     updateDisplay();
-    refreshStatusBar();uartHint();
+    refreshStatusBar();
+    uartHint();
 
     // A picture is up and has been drawn with the text it brought: wait for
     // the next message at once (not in the teaching view, where one character
     // of the picture is being looked at).
-    if (snap == SNAP_SHOWN && displayMode != MODE_TEACH) rearmSnap();
+    if (snap == SNAP_SHOWN && displayMode != MODE_TEACH)
+        rearmSnap();
     return true;
 }

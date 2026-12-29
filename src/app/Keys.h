@@ -11,29 +11,29 @@
 #include <Arduino.h>
 
 #if defined(BOARD_210)
-#define UP_BUTTON      PC6
-#define DOWN_BUTTON    PC9
-#define LEFT_BUTTON    PC7
-#define RIGHT_BUTTON   PC8
-#define OK_BUTTON      PD13
-#define MODE_BUTTON    PB14
-#define AUTO_BUTTON    PD12
-#define RUN_BUTTON     PB15
-#define POWER_BUTTON   PA6
+#define UP_BUTTON PC6
+#define DOWN_BUTTON PC9
+#define LEFT_BUTTON PC7
+#define RIGHT_BUTTON PC8
+#define OK_BUTTON PD13
+#define MODE_BUTTON PB14
+#define AUTO_BUTTON PD12
+#define RUN_BUTTON PB15
+#define POWER_BUTTON PA6
 #define RELEARN_BUTTON PA6
 #else
-#define UP_BUTTON      PC7
-#define DOWN_BUTTON    PC8
+#define UP_BUTTON PC7
+#define DOWN_BUTTON PC8
 // LEFT and RIGHT are the wheel turned: a contact closed for a moment only.
 // Whatever reads them as held arrows (the game) catches the clicks instead.
-#define KEYS_WHEEL     1
-#define LEFT_BUTTON    PB13
-#define RIGHT_BUTTON   PB15
-#define OK_BUTTON      PB14
-#define MODE_BUTTON    PC6
-#define AUTO_BUTTON    PD13
-#define RUN_BUTTON     PC9
-#define POWER_BUTTON   PD2
+#define KEYS_WHEEL 1
+#define LEFT_BUTTON PB13
+#define RIGHT_BUTTON PB15
+#define OK_BUTTON PB14
+#define MODE_BUTTON PC6
+#define AUTO_BUTTON PD13
+#define RUN_BUTTON PC9
+#define POWER_BUTTON PD2
 #define RELEARN_BUTTON PD2
 #endif
 
@@ -42,9 +42,9 @@ namespace Keys {
 enum { UP, DOWN, LEFT, RIGHT, OK, MODE, AUTO, RUN, RELEARN, COUNT };
 
 const uint8_t SHORT = 1;
-const uint8_t LONG  = 2;
+const uint8_t LONG = 2;
 
-void route(int key,uint8_t event);
+void route(int key, uint8_t event);
 void begin();
 
 // Whatever is held at this moment is taken as already dealt with. Called
@@ -72,5 +72,5 @@ uint8_t press(uint8_t k);
 bool physical(uint8_t k);
 void inject(uint8_t k, uint16_t ms);
 
-}
+} // namespace Keys
 #endif

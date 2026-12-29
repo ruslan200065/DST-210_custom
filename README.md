@@ -4,6 +4,8 @@
 
 # RusXray
 
+[2.2 beta 2 · Studio 2.0.1 · Local build and verification](docs/REFACTOR.md)
+
 ### Custom firmware for the FNIRSI DST-210
 
 ![RusXray 2.2 beta 1](https://img.shields.io/badge/firmware-2.2_beta_1-48e5c2?style=flat-square&labelColor=132234)

@@ -20,43 +20,43 @@
 namespace Insp {
 
 // --- how it measures ----------------------------------------------------------
-static const uint32_t MEASURE_HZ = 2000000;     // levels and edges, as the bus health view
+static const uint32_t MEASURE_HZ = 2000000; // levels and edges, as the bus health view
 // The tester's rates that the decoder keeps up with from the interrupt.
-static const uint32_t UART_RATES[] = { 100000, 250000, 500000, 1250000 };
-static const uint8_t  RANGE_MIN  = 5;           // 500 mV a division: GND and 3.3 V told apart well
-static const uint8_t  RANGE_WIDE = 9;           // 10 V a division, +-50 V on the screen
-static const int32_t  FIT_COUNTS = 1500;        // a signal fits a range within +-1500 of zero
-static const uint32_t SETTLE_MS  = 40;          // after a range change: the relay, the offset
-static const uint32_t WIDE_MS    = 60;
-static const uint32_t LEVELS_MS  = 80;     // a first look; every line is then watched to WATCH_MS
-static const uint32_t EDGES_MS   = 300;
+static const uint32_t UART_RATES[] = {100000, 250000, 500000, 1250000};
+static const uint8_t RANGE_MIN = 5;     // 500 mV a division: GND and 3.3 V told apart well
+static const uint8_t RANGE_WIDE = 9;    // 10 V a division, +-50 V on the screen
+static const int32_t FIT_COUNTS = 1500; // a signal fits a range within +-1500 of zero
+static const uint32_t SETTLE_MS = 40;   // after a range change: the relay, the offset
+static const uint32_t WIDE_MS = 60;
+static const uint32_t LEVELS_MS = 80; // a first look; every line is then watched to WATCH_MS
+static const uint32_t EDGES_MS = 300;
 // A line that talks in bursts (a master polling now and then, a scanner)
 // can look quiet for a while: a quiet line is watched this long for a swing,
 // and a busy one for edges, before it is judged.
-static const uint32_t WATCH_MS   = 1500;
+static const uint32_t WATCH_MS = 1500;
 static const uint32_t EDGES_ENOUGH = 40;
-static const uint32_t UART_LEARN_MS = 4000;     // to learn a speed and a frame, at most
-static const uint32_t UART_MORE_MS  = 3000;     // then frames to score, at most
-static const uint32_t UART_FRAMES   = 24;       // ... or this many
+static const uint32_t UART_LEARN_MS = 4000; // to learn a speed and a frame, at most
+static const uint32_t UART_MORE_MS = 3000;  // then frames to score, at most
+static const uint32_t UART_FRAMES = 24;     // ... or this many
 // Hands-off (Config::handsOff): the line watched in windows of MON_MS once
 // a result is up, started again when it changes; "AUTO \304\305\322\300\313\310" offered once
 // a result has stood HINT_MS.
-static const uint32_t MON_MS        = 100;
-static const uint32_t OFFREST_MS    = 500;      // quiet away from the rest level so long: another line
-static const uint32_t FRAMES_MS     = 1000;     // a serial result: its frames judged over so long
-static const uint32_t HINT_MS       = 3000;
+static const uint32_t MON_MS = 100;
+static const uint32_t OFFREST_MS = 500; // quiet away from the rest level so long: another line
+static const uint32_t FRAMES_MS = 1000; // a serial result: its frames judged over so long
+static const uint32_t HINT_MS = 3000;
 
 enum { P_SETTLE, P_WIDE, P_LEVELS, P_EDGES, P_UART, P_DONE, P_TEACH };
 static volatile uint8_t g_phase = P_DONE;
-static uint8_t  g_after;                        // the phase that follows P_SETTLE
-static uint32_t g_t0;                           // when the phase began
+static uint8_t g_after; // the phase that follows P_SETTLE
+static uint32_t g_t0;   // when the phase began
 
 static Source g_src;
 
 // What block() gathers in the phase in force. Read and reset by poll() with
 // the interrupt held off.
 static uint16_t g_lo, g_hi;
-static uint64_t g_sum;                  // 1.5 s at 2 MS/s is past 32 bits
+static uint64_t g_sum; // 1.5 s at 2 MS/s is past 32 bits
 static uint32_t g_n, g_high, g_edges, g_minRun;
 static uint16_t g_thr, g_hyst;
 
@@ -67,33 +67,38 @@ static const uint16_t RUNS_MAX = 512;
 static uint16_t g_runs[RUNS_MAX];
 static uint16_t g_nRuns;
 static uint32_t g_carry;
-static bool     g_carryHigh, g_carryOk;
+static bool g_carryHigh, g_carryOk;
 
 // Hands-off: the window being gathered on a result (block()), read and
 // reset by step().
 static volatile bool g_mon;
 static uint16_t g_mLo, g_mHi;
 static uint64_t g_mSum;
-static uint32_t g_mN,g_mEdges,g_mHigh;
+static uint32_t g_mN, g_mEdges, g_mHigh;
 static Signal15::Watch g_watch;
 static volatile bool g_fixedResult;
 static Analysis16::Timing g_timing;
 static bool g_smart;
-static bool g_meterBar,g_monState,g_monCarry;
+static bool g_meterBar, g_monState, g_monCarry;
 static uint32_t g_monMiss;
 static uint32_t g_meterTime;
-static void clearMonitor(){
-    g_mLo=4095;g_mHi=0;g_mSum=0;g_mN=g_mEdges=g_mHigh=g_monMiss=0;g_monCarry=false;
+static void clearMonitor() {
+    g_mLo = 4095;
+    g_mHi = 0;
+    g_mSum = 0;
+    g_mN = g_mEdges = g_mHigh = g_monMiss = 0;
+    g_monCarry = false;
 }
 
 static uint32_t g_monMs, g_offRestMs;
-static uint32_t g_frMs, g_frGood, g_frBad;      // a serial result: the decoder's counts when the window began
-static int32_t  g_need;                         // the swing that counts as activity, in counts
-static bool     g_full;                         // watch in full this time: activity came after a quiet start
-static bool     g_hint;                         // "AUTO \304\305\322\300\313\310" shown
+static uint32_t g_frMs, g_frGood, g_frBad; // a serial result: the decoder's counts when the window began
+static int32_t g_need;                     // the swing that counts as activity, in counts
+static bool g_full;                        // watch in full this time: activity came after a quiet start
+static bool g_hint;                        // "AUTO \304\305\322\300\313\310" shown
 
 static void accReset() {
-    g_lo = 0xFFFF; g_hi = 0;
+    g_lo = 0xFFFF;
+    g_hi = 0;
     g_sum = g_n = g_high = g_edges = 0;
     g_minRun = 0xFFFFFFFFu;
     g_carryOk = false;
@@ -102,112 +107,127 @@ static void accReset() {
 // --- what was found -------------------------------------------------------------
 // The features of the line, as the detectors see them.
 struct Feat {
-    uint8_t  range;
-    int32_t  loMv, hiMv, meanMv;
-    bool     clipped;           // touched an end of the converter
-    bool     active;            // a swing worth the name, with edges in it
+    uint8_t range;
+    int32_t loMv, hiMv, meanMv;
+    bool clipped; // touched an end of the converter
+    bool active;  // a swing worth the name, with edges in it
     uint32_t edges;
     uint32_t edgesPerS;
-    uint32_t minRunNs;          // the shortest stretch between two edges, 0 if none
-    uint8_t  highPct;           // share of the time above the middle
-    bool     restHigh;          // spends most of its time high
+    uint32_t minRunNs; // the shortest stretch between two edges, 0 if none
+    uint8_t highPct;   // share of the time above the middle
+    bool restHigh;     // spends most of its time high
     // from the stretches between edges (timing())
-    bool     periodic;          // every high and every low alike: a PWM
-    uint32_t freqHz;            // ... its frequency
-    uint16_t dutyPm;            // ... and high time, per mille
-    bool     square;            // the few whole highs and lows that were caught are alike (freqHz, dutyPm set too)
-    bool     clock;             // regular low pulses in bursts with long highs between: a clock like I2C SCL
+    bool periodic;   // every high and every low alike: a PWM
+    uint32_t freqHz; // ... its frequency
+    uint16_t dutyPm; // ... and high time, per mille
+    bool square;     // the few whole highs and lows that were caught are alike (freqHz, dutyPm set too)
+    bool clock;      // regular low pulses in bursts with long highs between: a clock like I2C SCL
     uint32_t clockHz;
-    uint16_t perBurst;          // clocks in a burst
-    uint32_t maxOtherNs;        // the longest stretch away from the rest level
-    uint32_t oneBitNs;          // the shortest stretches, high and low, averaged: one bit
+    uint16_t perBurst;   // clocks in a burst
+    uint32_t maxOtherNs; // the longest stretch away from the rest level
+    uint32_t oneBitNs;   // the shortest stretches, high and low, averaged: one bit
 };
 
 // What a detector makes of them.
 struct Verdict {
-    char        name[20];       // what it is
-    char        info[44];       // a line about it: frequency, duty, bit rate
-    const char* note;           // a word more, or ""
-    bool        showLevel;      // a steady level: its value is shown big
-    bool        uart;           // a serial line: read it
-    bool        inverted;       // ... resting low
-    bool        retry;          // ... and if nothing reads, once more the other way up
-    bool        zeroCross;      // ... and, inverted, must swing through zero (RS232)
-    bool        lin;            // ... and it is LIN: breaks, frames, checksums
+    char name[20];    // what it is
+    char info[44];    // a line about it: frequency, duty, bit rate
+    const char* note; // a word more, or ""
+    bool showLevel;   // a steady level: its value is shown big
+    bool uart;        // a serial line: read it
+    bool inverted;    // ... resting low
+    bool retry;       // ... and if nothing reads, once more the other way up
+    bool zeroCross;   // ... and, inverted, must swing through zero (RS232)
+    bool lin;         // ... and it is LIN: breaks, frames, checksums
 };
 
-static Feat    g_f;
+static Feat g_f;
 static Verdict g_v;
-static Found   g_found;
-static uint32_t g_b0, g_tDecided;               // frames when the frame was settled, and when
-static bool     g_decided, g_retried;
-static uint8_t  g_relearns;                     // times the frame was learnt again after a bad score
-static bool     g_first9600;                    // 9600 not tried yet on this line
-static bool     g_at9600;                       // ... and this reading is that try
+static Found g_found;
+static uint32_t g_b0, g_tDecided; // frames when the frame was settled, and when
+static bool g_decided, g_retried;
+static uint8_t g_relearns; // times the frame was learnt again after a bad score
+static bool g_first9600;   // 9600 not tried yet on this line
+static bool g_at9600;      // ... and this reading is that try
 // A line at RS232 mark, with nothing on it, may still talk now and then (an
 // instrument that sends a reading every half minute). It is read as a
 // serial line straight away and waited on: each try at it starts counting
 // from the first frame, not from when it began.
 static const uint32_t IDLE_WAIT_MS = 60000;
-static bool     g_idleWait;                     // this reading came from a quiet RS232 line
-static bool     g_traffic;                      // ... and this try has seen something on it
-static uint32_t g_waitT0;                       // ... since when it has waited
-static uint32_t g_actN, g_actMs, g_stepMs;      // ... characters and errors so far, when the count last moved, the last step
-static const uint32_t QUIET_MS = 300;           // ... nothing new that long: the line is quiet again
-static uint8_t  g_score;                        // 0..100, frames read cleanly
-static uint32_t g_scored;                       // how many frames that is of
+static bool g_idleWait;   // this reading came from a quiet RS232 line
+static bool g_traffic;    // ... and this try has seen something on it
+static uint32_t g_waitT0; // ... since when it has waited
+static uint32_t g_actN, g_actMs,
+    g_stepMs; // ... characters and errors so far, when the count last moved, the last step
+static const uint32_t QUIET_MS = 300; // ... nothing new that long: the line is quiet again
+static uint8_t g_score;               // 0..100, frames read cleanly
+static uint32_t g_scored;             // how many frames that is of
 
-static uint8_t  g_teach;                        // what is being explained (T_*), 0 on the result
-static bool     g_mbOk;                         // a Modbus RTU frame with its CRC-16 holding was read
+static uint8_t g_teach; // what is being explained (T_*), 0 on the result
+static bool g_mbOk;     // a Modbus RTU frame with its CRC-16 holding was read
 T232_RAM static void capTake(const uint16_t* s, uint16_t n);
 
-static char     g_rx[53];                       // the last characters read, as text
-static uint8_t  g_rxN;
+static char g_rx[53]; // the last characters read, as text
+static uint8_t g_rxN;
 static uint32_t g_drawMs;
 // The last characters as they came, CR and LF kept, for the boxes that stand
 // in place of the picture once RS232 or TTL is read (as on the DSO-152); MODE
 // switches between them and the picture, and the choice is kept. The menu is
 // OK held.
-static char     g_txt[8];
-static uint8_t  g_txtN;
-static bool     g_txtNew;
+static char g_txt[8];
+static uint8_t g_txtN;
+static bool g_txtNew;
 // What MODE shows in the place of the picture on a serial line: the last
 // characters in boxes, the picture, or the messages a line each (v0.19: a
 // line of text read whole, where each of its fields sits).
 enum { VIEW_BOXES, VIEW_WAVE, VIEW_LINES, NVIEW };
-static uint8_t  g_view = VIEW_BOXES;
+static uint8_t g_view = VIEW_BOXES;
 
 // The text for the lines view, kept across the readings of hands-off (each
 // message of a line that talks now and then starts one); a try that did
 // not hold is taken off again (g_linesKeep). Cleared on RUN and on entering.
-static char     g_lines[512];
-static int      g_linesN, g_linesKeep;
+static char g_lines[512];
+static int g_linesN, g_linesKeep;
 static CharsGap g_lgaps[10];
-static uint8_t  g_lgapN;
+static uint8_t g_lgapN;
 static uint32_t g_lastRxMs;
-static bool     g_linesNew;
+static bool g_linesNew;
 
-static void linesCut(int n) {                   // back to n characters
-    if (n > g_linesN) return;
+static void linesCut(int n) { // back to n characters
+    if (n > g_linesN)
+        return;
     g_linesN = n;
-    while (g_lgapN && g_lgaps[g_lgapN - 1].at >= n) g_lgapN--;
+    while (g_lgapN && g_lgaps[g_lgapN - 1].at >= n)
+        g_lgapN--;
     g_linesNew = true;
 }
-static void linesClear() { g_linesN = g_linesKeep = 0; g_lgapN = 0; g_lastRxMs = 0; g_linesNew = true; }
+static void linesClear() {
+    g_linesN = g_linesKeep = 0;
+    g_lgapN = 0;
+    g_lastRxMs = 0;
+    g_linesNew = true;
+}
 static void linesAdd(char c) {
-    if (g_linesN == (int)sizeof(g_lines)) {      // full: the older half goes
+    if (g_linesN == (int)sizeof(g_lines)) { // full: the older half goes
         int half = (int)sizeof(g_lines) / 2;
         memmove(g_lines, g_lines + half, (size_t)half);
         g_linesN -= half;
         g_linesKeep = g_linesKeep > half ? g_linesKeep - half : 0;
         uint8_t k = 0;
         for (uint8_t i = 0; i < g_lgapN; i++)
-            if (g_lgaps[i].at - half > 0) { g_lgaps[k] = g_lgaps[i]; g_lgaps[k].at -= half; k++; }
+            if (g_lgaps[i].at - half > 0) {
+                g_lgaps[k] = g_lgaps[i];
+                g_lgaps[k].at -= half;
+                k++;
+            }
         g_lgapN = k;
     }
     uint32_t now = millis();
     if (g_linesN && g_lastRxMs && now - g_lastRxMs >= 300) {
-        if (g_lgapN == sizeof(g_lgaps) / sizeof(g_lgaps[0])) { memmove(g_lgaps, g_lgaps + 1, sizeof(g_lgaps) - sizeof(g_lgaps[0])); g_lgapN--; }
+        if (g_lgapN == sizeof(g_lgaps) / sizeof(g_lgaps[0])) {
+            memmove(g_lgaps, g_lgaps + 1, sizeof(g_lgaps) - sizeof(g_lgaps[0]));
+            g_lgapN--;
+        }
         g_lgaps[g_lgapN].at = g_linesN;
         g_lgaps[g_lgapN].ms = now - g_lastRxMs;
         g_lgapN++;
@@ -217,7 +237,9 @@ static void linesAdd(char c) {
     g_linesNew = true;
 }
 
-const Found& found() { return g_found; }
+const Found& found() {
+    return g_found;
+}
 
 // --- the detectors ----------------------------------------------------------------
 // Tried in order; the first that recognises the line names it. One wire of
@@ -226,9 +248,14 @@ const Found& found() { return g_found; }
 typedef bool (*Detector)(const Feat& f, Verdict& v);
 
 static void printFreq(char* out, uint8_t size, const char* what, uint32_t hz) {
-    if (hz >= 1000000)   snprintf(out, size, "%s %lu.%lu MHz", what, (unsigned long)(hz / 1000000), (unsigned long)(hz / 100000 % 10));
-    else if (hz >= 1000) snprintf(out, size, "%s %lu.%lu kHz", what, (unsigned long)(hz / 1000), (unsigned long)(hz / 100 % 10));
-    else                 snprintf(out, size, "%s %lu Hz", what, (unsigned long)hz);
+    if (hz >= 1000000)
+        snprintf(out, size, "%s %lu.%lu MHz", what, (unsigned long)(hz / 1000000),
+                 (unsigned long)(hz / 100000 % 10));
+    else if (hz >= 1000)
+        snprintf(out, size, "%s %lu.%lu kHz", what, (unsigned long)(hz / 1000),
+                 (unsigned long)(hz / 100 % 10));
+    else
+        snprintf(out, size, "%s %lu Hz", what, (unsigned long)hz);
 }
 
 static void printMv(char* out, uint8_t size, int32_t mv) {
@@ -240,25 +267,31 @@ static void printMv(char* out, uint8_t size, int32_t mv) {
 static uint32_t snapTo(uint32_t v, const uint32_t* std, uint8_t n) {
     for (uint8_t i = 0; i < n; i++) {
         uint32_t d = v > std[i] ? v - std[i] : std[i] - v;
-        if ((uint64_t)d * 100 <= (uint64_t)std[i] * 15) return std[i];
+        if ((uint64_t)d * 100 <= (uint64_t)std[i] * 15)
+            return std[i];
     }
     return 0;
 }
 
-struct Level { const char* name; const char* note; int16_t loMv, hiMv; };
+struct Level {
+    const char* name;
+    const char* note;
+    int16_t loMv, hiMv;
+};
 // Steady levels, in mV; the first range that holds the mean names it.
 static const Level LEVELS[] = {
-    { "GND",          "0V",                -250,   250 },
-    { "1.8V",         "rail, or TTL idle",  1650,  1950 },
-    { "3.3V",         "rail, or TTL idle",  3000,  3600 },
-    { "5V",           "rail, or TTL idle",  4500,  5500 },
-    { "12V",          "rail",              10800, 13200 },
-    { "24V",          "rail",              21600, 26400 },
-    { "RS232 idle",   "mark, no traffic", -15000, -3000 },
+    {"GND", "0V", -250, 250},
+    {"1.8V", "rail, or TTL idle", 1650, 1950},
+    {"3.3V", "rail, or TTL idle", 3000, 3600},
+    {"5V", "rail, or TTL idle", 4500, 5500},
+    {"12V", "rail", 10800, 13200},
+    {"24V", "rail", 21600, 26400},
+    {"RS232 idle", "mark, no traffic", -15000, -3000},
 };
 
 static bool steadyLevel(const Feat& f, Verdict& v) {
-    if (f.active) return false;
+    if (f.active)
+        return false;
     v.showLevel = true;
     for (uint8_t i = 0; i < sizeof(LEVELS) / sizeof(LEVELS[0]); i++) {
         if (f.meanMv >= LEVELS[i].loMv && f.meanMv <= LEVELS[i].hiMv) {
@@ -282,14 +315,16 @@ static void namePwm(const Feat& f, Verdict& v) {
 }
 
 static bool pwm(const Feat& f, Verdict& v) {
-    if (!f.active || !f.periodic) return false;
+    if (!f.active || !f.periodic)
+        return false;
     namePwm(f, v);
     return true;
 }
 
 // Swings through zero, by more than 3 V each way.
 static bool rs232(const Feat& f, Verdict& v) {
-    if (!f.active || f.loMv > -3000 || f.hiMv < 3000) return false;
+    if (!f.active || f.loMv > -3000 || f.hiMv < 3000)
+        return false;
     strcpy(v.name, "RS232");
     v.uart = true;
     // Rests at mark, the negative level. Taken as the standard has it, not
@@ -305,23 +340,29 @@ static bool rs232(const Feat& f, Verdict& v) {
 // serial line resting high, read as such; failing that, said so
 // (finishUart()).
 static bool ttl(const Feat& f, Verdict& v) {
-    if (!f.active || f.loMv < -800 || f.loMv > 800) return false;
-    bool v18=f.hiMv>=1450 && f.hiMv<2250 && f.loMv>=-450 && f.loMv<=450;
+    if (!f.active || f.loMv < -800 || f.loMv > 800)
+        return false;
+    bool v18 = f.hiMv >= 1450 && f.hiMv < 2250 && f.loMv >= -450 && f.loMv <= 450;
     bool v33 = f.hiMv >= 2600 && f.hiMv < 3850;
-    if (!v18 && !v33 && !(f.hiMv >= 3850 && f.hiMv <= 5600)) return false;
+    if (!v18 && !v33 && !(f.hiMv >= 3850 && f.hiMv <= 5600))
+        return false;
     if (f.clock) {
-        static const uint32_t I2C[] = { 100000, 400000, 1000000 };
+        static const uint32_t I2C[] = {100000, 400000, 1000000};
         uint32_t std = snapTo(f.clockHz, I2C, 3);
         strcpy(v.name, "I2C SCL");
         // the line holds 25 characters of 12 px from x 8: "1000 kHz, bursts of 255" fits
-        if (std) snprintf(v.info, sizeof(v.info), "%lu kHz, bursts of %u", (unsigned long)(std / 1000), f.perBurst);
-        else     snprintf(v.info, sizeof(v.info), "~%lu kHz, bursts of %u", (unsigned long)(f.clockHz / 1000), f.perBurst);
+        if (std)
+            snprintf(v.info, sizeof(v.info), "%lu kHz, bursts of %u", (unsigned long)(std / 1000),
+                     f.perBurst);
+        else
+            snprintf(v.info, sizeof(v.info), "~%lu kHz, bursts of %u", (unsigned long)(f.clockHz / 1000),
+                     f.perBurst);
         v.note = v18 ? "1.8 V" : v33 ? "3.3V logic" : "5V logic";
         return true;
     }
     strcpy(v.name, v18 ? "TTL 1.8V" : v33 ? "TTL 3.3V" : "TTL 5V");
     v.uart = true;
-    v.inverted = false;                         // TTL serial rests high (as for RS232 above)
+    v.inverted = false; // TTL serial rests high (as for RS232 above)
     v.retry = true;
     v.note = "";
     return true;
@@ -331,17 +372,21 @@ static bool ttl(const Feat& f, Verdict& v) {
 // about 3.5 V on CAN_H, down to about 1.5 V on CAN_L. The bit time is the
 // shortest stretch; bit stuffing keeps dominant stretches to five bits.
 static bool can(const Feat& f, Verdict& v) {
-    if (!f.active) return false;
+    if (!f.active)
+        return false;
     int32_t rest = f.restHigh ? f.hiMv : f.loMv, other = f.restHigh ? f.loMv : f.hiMv;
     int32_t d = other > rest ? other - rest : rest - other;
-    if (rest < 2000 || rest > 3000 || d < 400 || d > 1800) return false;
+    if (rest < 2000 || rest > 3000 || d < 400 || d > 1800)
+        return false;
     strcpy(v.name, other > rest ? "CAN_H" : "CAN_L");
-    static const uint32_t STD[] = { 125000, 250000, 500000, 1000000 };
+    static const uint32_t STD[] = {125000, 250000, 500000, 1000000};
     uint32_t rate = f.minRunNs ? 1000000000u / f.minRunNs : 0;
     uint32_t std = snapTo(rate, STD, 4);
     uint32_t bits10 = f.minRunNs ? (uint32_t)((uint64_t)f.maxOtherNs * 10 / f.minRunNs) : 0;
-    if (std) snprintf(v.info, sizeof(v.info), "%lu kbit/s", (unsigned long)(std / 1000));
-    else     snprintf(v.info, sizeof(v.info), "~%lu kbit/s", (unsigned long)(rate / 1000));
+    if (std)
+        snprintf(v.info, sizeof(v.info), "%lu kbit/s", (unsigned long)(std / 1000));
+    else
+        snprintf(v.info, sizeof(v.info), "~%lu kbit/s", (unsigned long)(rate / 1000));
     v.note = bits10 && bits10 <= 55 ? "stuffed: 5 bits at most" : "";
     return true;
 }
@@ -350,11 +395,12 @@ static bool can(const Feat& f, Verdict& v) {
 // 2.5 V of a CAN wire at rest. B (+) rests high, A (-) low; read as a serial
 // line, and once more upside down if nothing reads.
 static bool rs485(const Feat& f, Verdict& v) {
-    if (!f.active || f.loMv < 300 || f.hiMv > 5500 || f.hiMv - f.loMv < 600) return false;
+    if (!f.active || f.loMv < 300 || f.hiMv > 5500 || f.hiMv - f.loMv < 600)
+        return false;
     strcpy(v.name, f.restHigh ? "RS485 B" : "RS485 A");
     v.uart = true;
     v.inverted = !f.restHigh;
-    v.zeroCross = false;                        // A rests low but never goes below zero
+    v.zeroCross = false; // A rests low but never goes below zero
     v.retry = true;
     v.note = f.restHigh ? "B (+) wire, rests high" : "A (-) wire, rests low";
     return true;
@@ -366,17 +412,20 @@ static bool rs485(const Feat& f, Verdict& v) {
 // do (9 at most). The speed is measured from one bit, to the LIN ones within
 // 2 %, and given to the decoder outright: its own learning knows nothing of
 // breaks, and of 10417 and 20000 on purpose.
-static const uint32_t LIN_BAUD[] = { 2400, 9600, 10417, 19200, 20000 };
+static const uint32_t LIN_BAUD[] = {2400, 9600, 10417, 19200, 20000};
 static uint32_t g_linBaud;
 
 static bool lin(const Feat& f, Verdict& v) {
-    if (!f.active || !f.restHigh || f.hiMv < 7000 || f.hiMv > 32000 || f.loMv > f.hiMv * 2 / 5) return false;
-    if (!f.oneBitNs || f.maxOtherNs < 11u * f.oneBitNs) return false;
+    if (!f.active || !f.restHigh || f.hiMv < 7000 || f.hiMv > 32000 || f.loMv > f.hiMv * 2 / 5)
+        return false;
+    if (!f.oneBitNs || f.maxOtherNs < 11u * f.oneBitNs)
+        return false;
     uint32_t baud = (1000000000u + f.oneBitNs / 2) / f.oneBitNs;
     g_linBaud = baud;
     for (uint8_t i = 0; i < sizeof(LIN_BAUD) / sizeof(LIN_BAUD[0]); i++) {
         uint32_t d = baud > LIN_BAUD[i] ? baud - LIN_BAUD[i] : LIN_BAUD[i] - baud;
-        if (d * 50 <= LIN_BAUD[i]) g_linBaud = LIN_BAUD[i];
+        if (d * 50 <= LIN_BAUD[i])
+            g_linBaud = LIN_BAUD[i];
     }
     strcpy(v.name, "LIN");
     v.uart = true;
@@ -385,7 +434,7 @@ static bool lin(const Feat& f, Verdict& v) {
     return true;
 }
 
-static const Detector DETECTORS[] = { steadyLevel, pwm, rs232, ttl, lin, can, rs485 };
+static const Detector DETECTORS[] = {steadyLevel, pwm, rs232, ttl, lin, can, rs485};
 
 // --- LIN frames, put together from the decoder's queue ----------------------------
 // After a break: the sync byte 0x55, the protected identifier (6 bits and two
@@ -395,16 +444,16 @@ static const Detector DETECTORS[] = { steadyLevel, pwm, rs232, ttl, lin, can, rs
 // (2.x, enhanced); whichever holds says the version. A header with nothing
 // after it is a slave that did not answer.
 struct LinId {
-    uint8_t  data[8], n;
-    bool     seen, answered, sumOk, enhanced;
-    uint16_t sentHash;          // what the page was last sent of it
+    uint8_t data[8], n;
+    bool seen, answered, sumOk, enhanced;
+    uint16_t sentHash; // what the page was last sent of it
     uint32_t sentMs;
 };
-static LinId    g_linIds[64];
-static uint8_t  g_linBuf[12], g_linN;
-static bool     g_linOpen;                      // a break was seen, its frame not closed yet
-static uint32_t g_linHeaders, g_linGood;        // headers, and those whose sync and parity held
-static uint32_t g_linClassic, g_linEnhanced;    // answers whose checksum held either way
+static LinId g_linIds[64];
+static uint8_t g_linBuf[12], g_linN;
+static bool g_linOpen;                       // a break was seen, its frame not closed yet
+static uint32_t g_linHeaders, g_linGood;     // headers, and those whose sync and parity held
+static uint32_t g_linClassic, g_linEnhanced; // answers whose checksum held either way
 
 static uint8_t linPid(uint8_t id) {
     uint8_t b = id & 0x3F;
@@ -415,13 +464,18 @@ static uint8_t linPid(uint8_t id) {
 
 static uint8_t linSum(const uint8_t* d, uint8_t n, uint16_t start) {
     uint16_t s = start;
-    for (uint8_t i = 0; i < n; i++) { s += d[i]; if (s > 255) s -= 255; }
+    for (uint8_t i = 0; i < n; i++) {
+        s += d[i];
+        if (s > 255)
+            s -= 255;
+    }
     return (uint8_t)~s;
 }
 
 static void linReset() {
     memset(g_linIds, 0, sizeof(g_linIds));
-    g_linN = 0; g_linOpen = false;
+    g_linN = 0;
+    g_linOpen = false;
     g_linHeaders = g_linGood = g_linClassic = g_linEnhanced = 0;
 }
 
@@ -431,12 +485,18 @@ static void linSummary() {
     char* end = g_rx + sizeof(g_rx) - 1;
     for (uint8_t id = 0; id < 64; id++) {
         const LinId& e = g_linIds[id];
-        if (!e.seen) continue;
-        if (end - p < 6 + 2 * e.n) break;
+        if (!e.seen)
+            continue;
+        if (end - p < 6 + 2 * e.n)
+            break;
         p += sprintf(p, "%02X:", id);
-        if (!e.answered) p += sprintf(p, "--");
-        else for (uint8_t i = 0; i < e.n; i++) p += sprintf(p, "%02X", e.data[i]);
-        if (e.answered && !e.sumOk) *p++ = '!';
+        if (!e.answered)
+            p += sprintf(p, "--");
+        else
+            for (uint8_t i = 0; i < e.n; i++)
+                p += sprintf(p, "%02X", e.data[i]);
+        if (e.answered && !e.sumOk)
+            *p++ = '!';
         *p++ = ' ';
     }
     *p = 0;
@@ -446,30 +506,38 @@ static void linSummary() {
 // To the page, when an identifier's frame changes, or once a second.
 static void linSend(uint8_t id, LinId& e) {
     uint16_t h = (uint16_t)(e.answered ? 1 + e.n : 0);
-    for (uint8_t i = 0; i < e.n; i++) h = (uint16_t)(h * 31 + e.data[i]);
-    if (h == e.sentHash && millis() - e.sentMs < 1000) return;
-    e.sentHash = h; e.sentMs = millis();
+    for (uint8_t i = 0; i < e.n; i++)
+        h = (uint16_t)(h * 31 + e.data[i]);
+    if (h == e.sentHash && millis() - e.sentMs < 1000)
+        return;
+    e.sentHash = h;
+    e.sentMs = millis();
     char buf[160], hex[17];
-    for (uint8_t i = 0; i < e.n; i++) sprintf(hex + 2 * i, "%02x", e.data[i]);
+    for (uint8_t i = 0; i < e.n; i++)
+        sprintf(hex + 2 * i, "%02x", e.data[i]);
     hex[2 * e.n] = 0;
     Link::Json j(buf, sizeof(buf));
     j.str("t", "frame").str("proto", "lin").num("id", id).num("pid", linPid(id)).flag("response", e.answered);
-    if (e.answered) j.str("data", hex).flag("classicOk", e.sumOk && !e.enhanced).flag("enhancedOk", e.enhanced);
+    if (e.answered)
+        j.str("data", hex).flag("classicOk", e.sumOk && !e.enhanced).flag("enhancedOk", e.enhanced);
     Link::send(j.done());
 }
 
 static void linClose() {
-    if (!g_linOpen) return;
+    if (!g_linOpen)
+        return;
     g_linOpen = false;
-    if (g_linN < 2) return;                     // a break and not even a header after it
+    if (g_linN < 2)
+        return; // a break and not even a header after it
     g_linHeaders++;
     uint8_t pid = g_linBuf[1], id = pid & 0x3F;
-    if (g_linBuf[0] != 0x55 || linPid(id) != pid) return;
+    if (g_linBuf[0] != 0x55 || linPid(id) != pid)
+        return;
     g_linGood++;
     LinId& e = g_linIds[id];
     e.seen = true;
-    uint8_t k = (uint8_t)(g_linN - 2);          // bytes after the identifier
-    e.answered = k >= 2;                        // a data byte and the checksum at least
+    uint8_t k = (uint8_t)(g_linN - 2); // bytes after the identifier
+    e.answered = k >= 2;               // a data byte and the checksum at least
     e.n = 0;
     if (e.answered) {
         uint8_t nd = (uint8_t)(k - 1 > 8 ? 8 : k - 1);
@@ -479,8 +547,10 @@ static void linClose() {
         memcpy(e.data, g_linBuf + 2, nd);
         e.sumOk = enh || cla;
         e.enhanced = enh;
-        if (enh) g_linEnhanced++;
-        else if (cla) g_linClassic++;
+        if (enh)
+            g_linEnhanced++;
+        else if (cla)
+            g_linClassic++;
     }
     linSend(id, e);
     linSummary();
@@ -493,18 +563,27 @@ static void linByte(int c) {
         g_linN = 0;
         return;
     }
-    if (g_linOpen && g_linN < sizeof(g_linBuf)) g_linBuf[g_linN++] = (uint8_t)c;
+    if (g_linOpen && g_linN < sizeof(g_linBuf))
+        g_linBuf[g_linN++] = (uint8_t)c;
 }
 
 static void clearVerdict(Verdict& v) {
-    v.name[0] = 0; v.info[0] = 0; v.note = "";
-    v.showLevel = false; v.uart = false; v.inverted = false; v.retry = false; v.zeroCross = true; v.lin = false;
+    v.name[0] = 0;
+    v.info[0] = 0;
+    v.note = "";
+    v.showLevel = false;
+    v.uart = false;
+    v.inverted = false;
+    v.retry = false;
+    v.zeroCross = true;
+    v.lin = false;
 }
 
 static void classify() {
     for (uint8_t i = 0; i < sizeof(DETECTORS) / sizeof(DETECTORS[0]); i++) {
         clearVerdict(g_v);
-        if (DETECTORS[i](g_f, g_v)) return;
+        if (DETECTORS[i](g_f, g_v))
+            return;
     }
     // Nothing knew it. A swing under 1.5 V is taken for bumps on a steady
     // line (a quiet RS232 line carries some of a volt) and named by its level.
@@ -523,25 +602,34 @@ static void classify() {
 static void sortU16(uint16_t* a, uint16_t n) {
     for (uint16_t i = 1; i < n; i++) {
         uint16_t x = a[i], j = i;
-        while (j && a[j - 1] > x) { a[j] = a[j - 1]; j--; }
+        while (j && a[j - 1] > x) {
+            a[j] = a[j - 1];
+            j--;
+        }
         a[j] = x;
     }
 }
 
 // Share, per cent, of a list within pct % (and a sample) of m.
 static uint8_t within(const uint16_t* a, uint16_t n, uint16_t m, uint8_t pct) {
-    if (!n) return 0;
+    if (!n)
+        return 0;
     uint16_t tol = (uint16_t)((uint32_t)m * pct / 100);
-    if (tol < 1) tol = 1;
+    if (tol < 1)
+        tol = 1;
     uint16_t k = 0;
-    for (uint16_t i = 0; i < n; i++) if (a[i] + tol >= m && a[i] <= m + tol) k++;
+    for (uint16_t i = 0; i < n; i++)
+        if (a[i] + tol >= m && a[i] <= m + tol)
+            k++;
     return (uint8_t)((uint32_t)k * 100 / n);
 }
 
 // How many of a sorted list lie in [lo, hi).
 static uint16_t countIn(const uint16_t* a, uint16_t n, uint32_t lo, uint32_t hi) {
     uint16_t k = 0;
-    for (uint16_t i = 0; i < n && a[i] < hi; i++) if (a[i] >= lo) k++;
+    for (uint16_t i = 0; i < n && a[i] < hi; i++)
+        if (a[i] >= lo)
+            k++;
     return k;
 }
 
@@ -550,13 +638,16 @@ static uint16_t countIn(const uint16_t* a, uint16_t n, uint32_t lo, uint32_t hi)
 // 0 when no stretch does.
 static uint16_t shortestRepeated(const uint16_t* H, uint16_t nH, const uint16_t* L, uint16_t nL) {
     uint16_t need = (uint16_t)((nH + nL) / 32);
-    if (need < 3) need = 3;
+    if (need < 3)
+        need = 3;
     uint16_t i = 0, j = 0;
     while (i < nH || j < nL) {
         uint16_t v = (j >= nL || (i < nH && H[i] <= L[j])) ? H[i++] : L[j++];
-        if (!v) continue;
+        if (!v)
+            continue;
         uint32_t hi = (uint32_t)v * 3 / 2 + 1;
-        if (countIn(H, nH, v, hi) + countIn(L, nL, v, hi) >= need) return v;
+        if (countIn(H, nH, v, hi) + countIn(L, nL, v, hi) >= need)
+            return v;
     }
     return 0;
 }
@@ -572,10 +663,11 @@ static void timing(Feat& f) {
             g_runs[nH++] = x;
         }
     }
-    for (uint16_t i = 0; i < g_nRuns; i++) g_runs[i] &= 0x7FFF;
+    for (uint16_t i = 0; i < g_nRuns; i++)
+        g_runs[i] &= 0x7FFF;
     uint16_t* H = g_runs;
     uint16_t* L = g_runs + nH;
-    uint16_t  nL = (uint16_t)(g_nRuns - nH);
+    uint16_t nL = (uint16_t)(g_nRuns - nH);
     sortU16(H, nH);
     sortU16(L, nL);
     uint16_t maxH = nH ? H[nH - 1] : 0, maxL = nL ? L[nL - 1] : 0;
@@ -609,20 +701,30 @@ static void timing(Feat& f) {
     // (pulse 0.5 us on the screen, 2026-11-07). The raw shortest only when
     // too few stretches came to tell.
     uint16_t rep = shortestRepeated(H, nH, L, nL);
-    if (rep) f.minRunNs = (uint32_t)((uint64_t)rep * 1000000000u / MEASURE_HZ);
+    if (rep)
+        f.minRunNs = (uint32_t)((uint64_t)rep * 1000000000u / MEASURE_HZ);
 
     // One bit: the shortest stretches, high and low, averaged. The shortest
     // alone is a sample off either way, and LIN's 19200 and 20000 are 4 %
     // apart.
     uint16_t m1 = 0xFFFF;
-    if (nH) m1 = H[0];
-    if (nL && L[0] < m1) m1 = L[0];
-    if (rep) m1 = rep;
+    if (nH)
+        m1 = H[0];
+    if (nL && L[0] < m1)
+        m1 = L[0];
+    if (rep)
+        m1 = rep;
     f.oneBitNs = 0;
     if (m1 && m1 != 0xFFFF) {
         uint32_t sum = 0, cnt = 0;
-        for (uint16_t i = 0; i < nH && (uint32_t)H[i] * 2 < (uint32_t)m1 * 3; i++) { sum += H[i]; cnt++; }
-        for (uint16_t i = 0; i < nL && (uint32_t)L[i] * 2 < (uint32_t)m1 * 3; i++) { sum += L[i]; cnt++; }
+        for (uint16_t i = 0; i < nH && (uint32_t)H[i] * 2 < (uint32_t)m1 * 3; i++) {
+            sum += H[i];
+            cnt++;
+        }
+        for (uint16_t i = 0; i < nL && (uint32_t)L[i] * 2 < (uint32_t)m1 * 3; i++) {
+            sum += L[i];
+            cnt++;
+        }
         f.oneBitNs = (uint32_t)((uint64_t)sum * 1000000000u / ((uint64_t)cnt * MEASURE_HZ));
     }
 
@@ -631,9 +733,14 @@ static void timing(Feat& f) {
     f.clock = false;
     if (!f.periodic && nL >= 16 && within(L, nL, mL, 25) >= 85) {
         uint16_t nShort = 0, gaps = 0;
-        for (uint16_t i = 0; i < nH; i++) { if (H[i] < 3u * mL) nShort++; else gaps++; }
-        if (gaps>=2 && nShort >= nL / 2 && within(H,nShort,H[nShort/2],25)>=80) {
-            uint16_t mHs = H[nShort / 2];               // H is sorted: the short ones come first
+        for (uint16_t i = 0; i < nH; i++) {
+            if (H[i] < 3u * mL)
+                nShort++;
+            else
+                gaps++;
+        }
+        if (gaps >= 2 && nShort >= nL / 2 && within(H, nShort, H[nShort / 2], 25) >= 80) {
+            uint16_t mHs = H[nShort / 2]; // H is sorted: the short ones come first
             f.clock = true;
             f.clockHz = MEASURE_HZ / (mL + mHs);
             f.perBurst = (uint16_t)((nL + gaps / 2) / gaps);
@@ -649,7 +756,7 @@ static void timing(Feat& f) {
 // well: a burst stays up WAVE_HOLD_MS, then the line as it is now, quiet or
 // not, so that the screen shows the line is still being watched.
 #define WAVE_HOLD_MS 3000u
-static uint32_t g_waveWideMs;           // when the last wide block was taken
+static uint32_t g_waveWideMs; // when the last wide block was taken
 static uint16_t g_wave[Acq::BUF_LEN / 2];
 static uint16_t g_waveN;
 static uint32_t g_waveHz;
@@ -663,19 +770,26 @@ T232_RAM static bool watching() {
 }
 
 T232_RAM static void keep(const uint16_t* s, uint16_t n) {
-    if (g_waveBusy) return;
+    if (g_waveBusy)
+        return;
     uint16_t lo = 0x0FFF, hi = 0;
     for (uint16_t i = 0; i < n; i++) {
         uint16_t v = s[i] & 0x0FFF;
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
+        if (v < lo)
+            lo = v;
+        if (v > hi)
+            hi = v;
     }
     uint16_t span = (uint16_t)(hi - lo);
     bool wide = !g_waveN || (uint32_t)span * 4 >= (uint32_t)g_waveSpan * 3;
-    if (!wide && (!watching() || millis() - g_waveWideMs < WAVE_HOLD_MS)) return;
-    if (wide) g_waveWideMs = millis();
-    if (span > g_waveSpan) g_waveSpan = span;
-    if (n > Acq::BUF_LEN / 2) n = Acq::BUF_LEN / 2;
+    if (!wide && (!watching() || millis() - g_waveWideMs < WAVE_HOLD_MS))
+        return;
+    if (wide)
+        g_waveWideMs = millis();
+    if (span > g_waveSpan)
+        g_waveSpan = span;
+    if (n > Acq::BUF_LEN / 2)
+        n = Acq::BUF_LEN / 2;
     memcpy(g_wave, s, n * sizeof(uint16_t));
     g_waveN = n;
     g_waveHz = Acq::sampleRate();
@@ -684,7 +798,9 @@ T232_RAM static void keep(const uint16_t* s, uint16_t n) {
 
 static void waveReset() {
     Acq::pause();
-    g_waveN = 0; g_waveSpan = 0; g_waveNew = false;
+    g_waveN = 0;
+    g_waveSpan = 0;
+    g_waveNew = false;
     Acq::resume();
 }
 
@@ -700,10 +816,12 @@ static bool squareInWave(Feat& f) {
     uint16_t n = g_waveN, lo = 0x0FFF, hi = 0;
     for (uint16_t i = 0; i < n; i++) {
         uint16_t v = g_wave[i] & 0x0FFF;
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
+        if (v < lo)
+            lo = v;
+        if (v > hi)
+            hi = v;
     }
-    uint32_t sum[2] = { 0, 0 }, cnt[2] = { 0, 0 }, mn[2] = { 0xFFFFFFFFu, 0xFFFFFFFFu }, mx[2] = { 0, 0 };
+    uint32_t sum[2] = {0, 0}, cnt[2] = {0, 0}, mn[2] = {0xFFFFFFFFu, 0xFFFFFFFFu}, mx[2] = {0, 0};
     if (n && hi > lo) {
         uint16_t mid = (uint16_t)((lo + hi) / 2), hy = (uint16_t)((hi - lo) / 6);
         bool high = (g_wave[0] & 0x0FFF) > mid, whole = false;
@@ -711,13 +829,19 @@ static bool squareInWave(Feat& f) {
         for (uint16_t i = 1; i < n; i++) {
             uint16_t v = g_wave[i] & 0x0FFF;
             bool flip = high ? v < mid - hy : v > mid + hy;
-            if (!flip) { run++; continue; }
+            if (!flip) {
+                run++;
+                continue;
+            }
             if (whole) {
                 uint8_t k = high ? 1 : 0;
                 run++;
-                sum[k] += run; cnt[k]++;
-                if (run < mn[k]) mn[k] = run;
-                if (run > mx[k]) mx[k] = run;
+                sum[k] += run;
+                cnt[k]++;
+                if (run < mn[k])
+                    mn[k] = run;
+                if (run > mx[k])
+                    mx[k] = run;
             }
             whole = true;
             run = 0;
@@ -727,56 +851,78 @@ static bool squareInWave(Feat& f) {
     uint32_t hz = g_waveHz;
     Acq::resume();
     for (uint8_t k = 0; k < 2; k++)
-        if (cnt[k] < 3 || mx[k] * 10u > mn[k] * 11u + 10u) return false;
-    uint64_t per = (uint64_t)sum[1] * cnt[0] + (uint64_t)sum[0] * cnt[1];       // a period, times both counts
+        if (cnt[k] < 3 || mx[k] * 10u > mn[k] * 11u + 10u)
+            return false;
+    uint64_t per = (uint64_t)sum[1] * cnt[0] + (uint64_t)sum[0] * cnt[1]; // a period, times both counts
     f.freqHz = (uint32_t)((uint64_t)hz * cnt[0] * cnt[1] / per);
     f.dutyPm = (uint16_t)((uint64_t)sum[1] * cnt[0] * 1000u / per);
     return true;
 }
 
 // --- the samples ----------------------------------------------------------------
-T232_RAM static void monAcc(const uint16_t* s, uint16_t n,bool overrun) {
+T232_RAM static void monAcc(const uint16_t* s, uint16_t n, bool overrun) {
     Signal15::Levels v;
-    for(uint16_t i=0;i<n;i++)v.add(s[i]&4095);
+    for (uint16_t i = 0; i < n; i++)
+        v.add(s[i] & 4095);
     v.finish(n);
-    if(v.low<g_mLo)g_mLo=v.low;
-    if(v.high>g_mHi)g_mHi=v.high;
-    g_mSum+=v.sum;g_mN+=n;
-    if(!g_f.active || g_f.periodic){
-        int mid=g_f.periodic?g_thr:(v.low+v.high)/2;
-        int margin=g_f.periodic?g_hyst:g_need/6;
-        if(g_f.periodic || int(v.high-v.low)>=g_need){
-            bool cont=g_monCarry && !overrun;
-            bool state=cont?g_monState:s[0]>mid;uint32_t edges=0,high=0;
-            if(!cont)g_monMiss++;
-            for(uint16_t i=0;i<n;i++){
-                int x=s[i];bool next=state?x>=mid-margin:x>mid+margin;
-                edges+=next!=state;state=next;high+=state;
+    if (v.low < g_mLo)
+        g_mLo = v.low;
+    if (v.high > g_mHi)
+        g_mHi = v.high;
+    g_mSum += v.sum;
+    g_mN += n;
+    if (!g_f.active || g_f.periodic) {
+        int mid = g_f.periodic ? g_thr : (v.low + v.high) / 2;
+        int margin = g_f.periodic ? g_hyst : g_need / 6;
+        if (g_f.periodic || int(v.high - v.low) >= g_need) {
+            bool cont = g_monCarry && !overrun;
+            bool state = cont ? g_monState : s[0] > mid;
+            uint32_t edges = 0, high = 0;
+            if (!cont)
+                g_monMiss++;
+            for (uint16_t i = 0; i < n; i++) {
+                int x = s[i];
+                bool next = state ? x >= mid - margin : x > mid + margin;
+                edges += next != state;
+                state = next;
+                high += state;
             }
-            g_monState=state;g_monCarry=true;
-            g_mEdges+=edges;g_mHigh+=high;
+            g_monState = state;
+            g_monCarry = true;
+            g_mEdges += edges;
+            g_mHigh += high;
         }
     }
 }
 
 T232_RAM void block(const uint16_t* s, uint16_t n, bool overrun) {
     uint8_t ph = g_phase;
-    if (ph == P_DONE && g_mon && !g_fixedResult && !g_teach) monAcc(s, n,overrun);
+    if (ph == P_DONE && g_mon && !g_fixedResult && !g_teach)
+        monAcc(s, n, overrun);
     if (ph == P_UART || (ph == P_DONE && g_found.uart)) {
-        if (overrun) Rs232::noteOverrun();
+        if (overrun)
+            Rs232::noteOverrun();
         Rs232::feed(s, n, Acq::sampleRate());
         keep(s, n);
         return;
     }
-    if (ph == P_TEACH) { capTake(s, n); return; }
-    if (ph == P_LEVELS || ph == P_EDGES || ph == P_DONE) keep(s, n);
+    if (ph == P_TEACH) {
+        capTake(s, n);
+        return;
+    }
+    if (ph == P_LEVELS || ph == P_EDGES || ph == P_DONE)
+        keep(s, n);
     if (ph == P_WIDE || ph == P_LEVELS) {
         Signal15::Levels v;
-        for(uint16_t i=0;i<n;i++)v.add(s[i]&4095);
+        for (uint16_t i = 0; i < n; i++)
+            v.add(s[i] & 4095);
         v.finish(n);
-        if(v.low<g_lo)g_lo=v.low;
-        if(v.high>g_hi)g_hi=v.high;
-        g_sum+=v.sum;g_n+=n;
+        if (v.low < g_lo)
+            g_lo = v.low;
+        if (v.high > g_hi)
+            g_hi = v.high;
+        g_sum += v.sum;
+        g_n += n;
         return;
     }
     if (ph == P_EDGES) {
@@ -785,79 +931,114 @@ T232_RAM void block(const uint16_t* s, uint16_t n, bool overrun) {
         // been seen; it runs on from the block before unless that went by
         // unread.
         const uint16_t up = (uint16_t)(g_thr + g_hyst), down = (uint16_t)(g_thr - g_hyst);
-        bool     cont  = g_carryOk && !overrun;
-        bool     high  = cont ? g_carryHigh : (s[0] & 0x0FFF) > g_thr;
-        if(!cont)g_timing.gap();
-        bool     whole = cont;
+        bool cont = g_carryOk && !overrun;
+        bool high = cont ? g_carryHigh : (s[0] & 0x0FFF) > g_thr;
+        if (!cont)
+            g_timing.gap();
+        bool whole = cont;
         uint32_t run = cont ? g_carry : 0, minRun = g_minRun, high_n = 0, edges = 0;
         uint16_t nr = g_nRuns;
         for (uint16_t i = cont ? 0 : 1; i < n; i++) {
             uint16_t v = s[i] & 0x0FFF;
-            if (v > g_thr) high_n++;
+            if (v > g_thr)
+                high_n++;
             bool flip = high ? v < down : v > up;
-            if (!flip) { run++; continue; }
+            if (!flip) {
+                run++;
+                continue;
+            }
             if (whole) {
-                if(nr<RUNS_MAX)g_timing.edge(high,run+1);
-                if (run + 1 < minRun) minRun = run + 1;
-                if (nr < RUNS_MAX) g_runs[nr++] = (uint16_t)((run + 1 > 0x7FFF ? 0x7FFF : run + 1) | (high ? 0x8000 : 0));
+                if (nr < RUNS_MAX)
+                    g_timing.edge(high, run + 1);
+                if (run + 1 < minRun)
+                    minRun = run + 1;
+                if (nr < RUNS_MAX)
+                    g_runs[nr++] = (uint16_t)((run + 1 > 0x7FFF ? 0x7FFF : run + 1) | (high ? 0x8000 : 0));
             }
             whole = true;
             run = 0;
             high = !high;
             edges++;
         }
-        g_carry = run; g_carryHigh = high; g_carryOk = whole;   // a stretch cut at its start is not carried
+        g_carry = run;
+        g_carryHigh = high;
+        g_carryOk = whole; // a stretch cut at its start is not carried
         g_nRuns = nr;
-        g_minRun = minRun; g_high += high_n; g_edges += edges; g_n += n;
+        g_minRun = minRun;
+        g_high += high_n;
+        g_edges += edges;
+        g_n += n;
     }
 }
 
 // --- the screen -------------------------------------------------------------------
-#define VERDICT_Y  26
-#define SCORE_Y    50
-#define NOTE_Y     68
-#define WAVE_Y     88
-#define WAVE_H     88
-#define DET_Y      182
-#define RX_Y       206
-#define FOOT_Y     228
+#define VERDICT_Y 26
+#define SCORE_Y 50
+#define NOTE_Y 68
+#define WAVE_Y 88
+#define WAVE_H 88
+#define DET_Y 182
+#define RX_Y 206
+#define FOOT_Y 228
 
 // A sign of life in the bar while a result is watched or traffic waited for:
 // three small squares before the word, one lit and moving on every third of a
 // second, all three lit for a moment when characters come. Without it a line
 // that talks every half minute leaves a screen that may as well be frozen.
-static int16_t  g_tickX = 0;            // where the squares go, 0: not now
-static uint8_t  g_tickShown = 0xFF;     // what they show (0..2 the lit one, 3 all)
-static uint32_t g_rxMs = 0;             // the last character read
+static int16_t g_tickX = 0;        // where the squares go, 0: not now
+static uint8_t g_tickShown = 0xFF; // what they show (0..2 the lit one, 3 all)
+static uint32_t g_rxMs = 0;        // the last character read
 
 static void tick(Lcd& tft) {
-    if (!g_tickX) return;
+    if (!g_tickX)
+        return;
     uint32_t now = millis();
     uint8_t s = (g_rxMs && now - g_rxMs < 250) ? 3 : (uint8_t)((now / 333) % 3);
-    if (s == g_tickShown) return;
+    if (s == g_tickShown)
+        return;
     g_tickShown = s;
     for (uint8_t i = 0; i < 3; i++)
         tft.fillRect(g_tickX + i * 7, Theme::BAR_TEXT_Y + 2, 4, 4, (s == 3 || s == i) ? TH.barHi : TH.muted);
 }
 
 static void bar(Lcd& tft, const char* what) {
-    bool live = !strcmp(what, "\317\316\310\321\312") || !strcmp(what, "\316\306\310\304\300\315\310\305 \304\300\315\315\333\325");
-    g_tickX = live ? 50 : 0;            // between "\321\310\303\315\300\313" and the word: "\316\306\310\304\300\315\310\305 \304\300\315\315\333\325" reaches the range
+    bool live = !strcmp(what, "\317\316\310\321\312") ||
+                !strcmp(what, "\316\306\310\304\300\315\310\305 \304\300\315\315\333\325");
+    g_tickX =
+        live
+            ? 50
+            : 0; // between "\321\310\303\315\300\313" and the word: "\316\306\310\304\300\315\310\305 \304\300\315\315\333\325" reaches the range
     g_tickShown = 0xFF;
     tft.fillRect(0, 0, 320, Theme::BAR_H, TH.bar);
     tft.setTextSize(1);
     tft.setTextColor(TH.barText, TH.bar);
-    tft.rxTitle("\310\304",39);
+    tft.rxTitle("\310\304", 39);
     tft.setCursor(74, Theme::BAR_TEXT_Y);
     tft.print(what);
-    if (Config::demo) { tft.setTextColor(TH.err, TH.bar); tft.setCursor(150, Theme::BAR_TEXT_Y); tft.print("\304\305\314\316"); tft.setTextColor(TH.barText, TH.bar); }
-    if(g_meterBar && !Config::demo){g_meterTime=millis()-500;return;}
+    if (Config::demo) {
+        tft.setTextColor(TH.err, TH.bar);
+        tft.setCursor(150, Theme::BAR_TEXT_Y);
+        tft.print("\304\305\314\316");
+        tft.setTextColor(TH.barText, TH.bar);
+    }
+    if (g_meterBar && !Config::demo) {
+        g_meterTime = millis() - 500;
+        return;
+    }
     tft.setCursor(200, Theme::BAR_TEXT_Y);
-    tft.print('R'); tft.print(Frontend::range());
+    tft.print('R');
+    tft.print(Frontend::range());
     tft.print(Frontend::couplingDC() ? " DC  " : " AC  ");
     uint32_t hz = Acq::sampleRate();
-    if (hz >= 1000000) { tft.print(hz / 1000000); tft.print('.'); tft.print((hz / 100000) % 10); tft.print(" MS/s"); }
-    else               { tft.print(hz / 1000); tft.print(" kS/s"); }
+    if (hz >= 1000000) {
+        tft.print(hz / 1000000);
+        tft.print('.');
+        tft.print((hz / 100000) % 10);
+        tft.print(" MS/s");
+    } else {
+        tft.print(hz / 1000);
+        tft.print(" kS/s");
+    }
 }
 
 static uint8_t teachKind();
@@ -870,7 +1051,7 @@ static bool healthy() {
 
 // With the hint ("AUTO \304\305\322\300\313\310") the line is packed closer.
 static void footer(Lcd& tft) {
-    tft.rxDirty=true;
+    tft.rxDirty = true;
 }
 
 // Hands-off, once a result is up, the next one is worked out under it, said
@@ -878,7 +1059,10 @@ static void footer(Lcd& tft) {
 static bool g_shown;
 
 static void drawBusy(Lcd& tft, const char* what) {
-    if (Config::handsOff && g_shown) { bar(tft, what); return; }
+    if (Config::handsOff && g_shown) {
+        bar(tft, what);
+        return;
+    }
     tft.fillScreen(TH.bg);
     bar(tft, what);
     Din::Text t(tft, Din::SMALL, 8, VERDICT_Y + 8);
@@ -892,7 +1076,7 @@ static void drawBusy(Lcd& tft, const char* what) {
 static void drawWaiting(Lcd& tft) {
     tft.fillScreen(TH.bg);
     bar(tft, "\316\306\310\304\300\315\310\305 \304\300\315\315\333\325");
-    Din::Text big(tft, Din::BIG, 8, VERDICT_Y);          // the lines of a result, where they stand there
+    Din::Text big(tft, Din::BIG, 8, VERDICT_Y); // the lines of a result, where they stand there
     big.color(TH.text, TH.bg);
     big.print("RS232 \317\316\312\316\311");
     Din::Text t(tft, Din::SMALL, 8, SCORE_Y);
@@ -902,14 +1086,24 @@ static void drawWaiting(Lcd& tft) {
 }
 
 static void printTime(Lcd& tft, uint32_t ns) {
-    if (ns >= 10000000) { tft.print(ns / 1000000); tft.print(" ms"); }
-    else if (ns >= 10000) { tft.print(ns / 1000); tft.print(" us"); }
-    else { tft.print(ns / 1000); tft.print('.'); tft.print((ns / 100) % 10); tft.print(" us"); }
+    if (ns >= 10000000) {
+        tft.print(ns / 1000000);
+        tft.print(" ms");
+    } else if (ns >= 10000) {
+        tft.print(ns / 1000);
+        tft.print(" us");
+    } else {
+        tft.print(ns / 1000);
+        tft.print('.');
+        tft.print((ns / 100) % 10);
+        tft.print(" us");
+    }
 }
 
 static void drawRx(Lcd& tft) {
     tft.fillRect(0, RX_Y, 320, 12, TH.bg);
-    if (!g_found.uart) return;
+    if (!g_found.uart)
+        return;
     tft.setTextSize(1);
     tft.setTextColor(TH.text, TH.bg);
     tft.setCursor(8, RX_Y);
@@ -938,7 +1132,7 @@ static bool showLines() {
 static void drawChars(Lcd& tft) {
     g_txtNew = false;
     tft.fillRect(0, WAVE_Y, 320, WAVE_H, TH.bg);
-    tft.drawRoundRect(0,WAVE_Y,320,WAVE_H,5,TH.line);
+    tft.drawRoundRect(0, WAVE_Y, 320, WAVE_H, 5, TH.line);
     tft.setTextSize(1);
     tft.setTextColor(TH.muted, TH.bg);
     tft.setCursor(4, WAVE_Y + 3);
@@ -953,7 +1147,7 @@ static void drawLines(Lcd& tft, bool full) {
     g_linesNew = false;
     if (full) {
         tft.fillRect(0, WAVE_Y, 320, WAVE_H, TH.bg);
-        tft.drawRoundRect(0,WAVE_Y,320,WAVE_H,5,TH.line);
+        tft.drawRoundRect(0, WAVE_Y, 320, WAVE_H, 5, TH.line);
         tft.setTextSize(1);
         tft.setTextColor(TH.muted, TH.bg);
         tft.setCursor(4, WAVE_Y + 3);
@@ -962,86 +1156,142 @@ static void drawLines(Lcd& tft, bool full) {
     displayCharsLines(tft, g_lines, g_linesN, g_lgaps, g_lgapN, full, WAVE_Y + 13, 6);
 }
 
-static void smartPanel(Lcd& t){
+static void smartPanel(Lcd& t) {
     char b[64];
-    auto row=[&](int i,const char* key,const char* value,uint16_t c){
-        int y=WAVE_Y+2+i*21;
-        t.fillRect(1,y,318,20,i&1?TH.bg:TH.bar);
-        t.setTextSize(1);t.setTextColor(TH.text2);t.setCursor(8,y+6);t.print(key);
-        t.setTextColor(c);t.setCursor(115,y+6);t.print(value);
+    auto row = [&](int i, const char* key, const char* value, uint16_t c) {
+        int y = WAVE_Y + 2 + i * 21;
+        t.fillRect(1, y, 318, 20, i & 1 ? TH.bg : TH.bar);
+        t.setTextSize(1);
+        t.setTextColor(TH.text2);
+        t.setCursor(8, y + 6);
+        t.print(key);
+        t.setTextColor(c);
+        t.setCursor(115, y + 6);
+        t.print(value);
     };
-    if(g_found.uart&&g_found.baud){
-        auto st=Rs232::stats();
-        snprintf(b,sizeof b,"%s  /  %lu",g_found.inverted?"\310\315\302\305\320\321\310\337":"\317\320\337\314\316\311",(unsigned long)g_found.baud);
-        row(0,"\317\316\313\337\320\315\316\321\322\334",b,TH.trace);
-        snprintf(b,sizeof b,"%lu / %lu",(unsigned long)st.bytes,(unsigned long)(st.framingErrors+st.parityErrors));
-        row(1,"\301\300\311\322 / \316\330\310\301\312\310",b,st.parityErrors||st.framingErrors?TH.mark:TH.ok);
-        snprintf(b,sizeof b,"%lu / %lu",(unsigned long)st.overruns,(unsigned long)st.dropped);
-        row(2,"\317\320\316\317\323\321\312 / \321\301\320\316\321",b,st.dropped||st.overruns?TH.mark:TH.text);
-        if(g_rxMs)snprintf(b,sizeof b,"%lu \314\321   /   %u%% \312\300\304\320\316\302",(unsigned long)((millis()|1u)-g_rxMs),unsigned(g_score));
-        else strcpy(b,"\315\305\322 \315\316\302\333\325 \304\300\315\315\333\325");
-        row(3,"\317\316\321\313\305\304\315\310\311 \301\300\311\322",b,TH.barHi);
-    }else{
-        snprintf(b,sizeof b,"%ld \314\302   /   %lu \302 \321\305\312",long(g_f.hiMv-g_f.loMv),(unsigned long)g_f.edgesPerS);
-        row(0,"\320\300\307\314\300\325 / \324\320\316\315\322\333",b,TH.trace);
-        if(g_timing.shortest)snprintf(b,sizeof b,"%lu / %lu \315\321",(unsigned long)g_timing.shortest*500ul,(unsigned long)g_timing.longest*500ul);
-        else strcpy(b,"--");
-        row(1,"\310\314\317\323\313\334\321 \314\310\315/\314\300\312\321",b,TH.text);
-        if(g_f.periodic && g_timing.periods>=4){
-            unsigned long ticks=g_timing.maxPeriod-g_timing.minPeriod;
-            snprintf(b,sizeof b,"%lu \315\321 / %lu \326\310\312\313\316\302",ticks*500ul,(unsigned long)g_timing.periods);
-            row(2,"\320\300\307\301\320\316\321 \317\305\320\310\316\304\300",b,ticks>2?TH.mark:TH.ok);
-            snprintf(b,sizeof b,"%lu \303\326 / %u.%u%%",(unsigned long)((uint64_t(g_timing.periods)*MEASURE_HZ+g_timing.total/2)/g_timing.total),g_f.dutyPm/10,g_f.dutyPm%10);
-            row(3,"\327\300\321\322\316\322\300 / \304\316\313\337",b,TH.barHi);
-        }else{
-            snprintf(b,sizeof b,"%u%%  /  %lu",unsigned(g_f.highPct),(unsigned long)g_f.edges);
-            row(2,"\304\316\313\337 1 / \324\320\316\315\322\333",g_f.active?b:"--",TH.text);
-            row(3,"\317\320\316\302\305\320\312\300",g_f.clipped?"\302\325\316\304 \307\300 \330\312\300\313\316\311":!g_f.active?"\323\320\316\302\305\315\334 / \315\305\322 \324\320\316\315\322\316\302":g_f.clock?"\317\300\327\312\310 \322\300\312\322\316\302 / \317\320\316\302\305\320\334\322\305 SCL":g_v.uart?"\315\305\322 \323\302\305\320\305\315\315\316\303\316 UART":"\321\302\305\320\334\322\305 \321 \316\321\326\310\313\313\316\303\320\300\314\314\316\311",TH.mark);
+    if (g_found.uart && g_found.baud) {
+        auto st = Rs232::stats();
+        snprintf(b, sizeof b, "%s  /  %lu",
+                 g_found.inverted ? "\310\315\302\305\320\321\310\337" : "\317\320\337\314\316\311",
+                 (unsigned long)g_found.baud);
+        row(0, "\317\316\313\337\320\315\316\321\322\334", b, TH.trace);
+        snprintf(b, sizeof b, "%lu / %lu", (unsigned long)st.bytes,
+                 (unsigned long)(st.framingErrors + st.parityErrors));
+        row(1, "\301\300\311\322 / \316\330\310\301\312\310", b,
+            st.parityErrors || st.framingErrors ? TH.mark : TH.ok);
+        snprintf(b, sizeof b, "%lu / %lu", (unsigned long)st.overruns, (unsigned long)st.dropped);
+        row(2, "\317\320\316\317\323\321\312 / \321\301\320\316\321", b,
+            st.dropped || st.overruns ? TH.mark : TH.text);
+        if (g_rxMs)
+            snprintf(b, sizeof b, "%lu \314\321   /   %u%% \312\300\304\320\316\302",
+                     (unsigned long)((millis() | 1u) - g_rxMs), unsigned(g_score));
+        else
+            strcpy(b, "\315\305\322 \315\316\302\333\325 \304\300\315\315\333\325");
+        row(3, "\317\316\321\313\305\304\315\310\311 \301\300\311\322", b, TH.barHi);
+    } else {
+        snprintf(b, sizeof b, "%ld \314\302   /   %lu \302 \321\305\312", long(g_f.hiMv - g_f.loMv),
+                 (unsigned long)g_f.edgesPerS);
+        row(0, "\320\300\307\314\300\325 / \324\320\316\315\322\333", b, TH.trace);
+        if (g_timing.shortest)
+            snprintf(b, sizeof b, "%lu / %lu \315\321", (unsigned long)g_timing.shortest * 500ul,
+                     (unsigned long)g_timing.longest * 500ul);
+        else
+            strcpy(b, "--");
+        row(1, "\310\314\317\323\313\334\321 \314\310\315/\314\300\312\321", b, TH.text);
+        if (g_f.periodic && g_timing.periods >= 4) {
+            unsigned long ticks = g_timing.maxPeriod - g_timing.minPeriod;
+            snprintf(b, sizeof b, "%lu \315\321 / %lu \326\310\312\313\316\302", ticks * 500ul,
+                     (unsigned long)g_timing.periods);
+            row(2, "\320\300\307\301\320\316\321 \317\305\320\310\316\304\300", b,
+                ticks > 2 ? TH.mark : TH.ok);
+            snprintf(b, sizeof b, "%lu \303\326 / %u.%u%%",
+                     (unsigned long)((uint64_t(g_timing.periods) * MEASURE_HZ + g_timing.total / 2) /
+                                     g_timing.total),
+                     g_f.dutyPm / 10, g_f.dutyPm % 10);
+            row(3, "\327\300\321\322\316\322\300 / \304\316\313\337", b, TH.barHi);
+        } else {
+            snprintf(b, sizeof b, "%u%%  /  %lu", unsigned(g_f.highPct), (unsigned long)g_f.edges);
+            row(2, "\304\316\313\337 1 / \324\320\316\315\322\333", g_f.active ? b : "--", TH.text);
+            row(3, "\317\320\316\302\305\320\312\300",
+                g_f.clipped   ? "\302\325\316\304 \307\300 \330\312\300\313\316\311"
+                : !g_f.active ? "\323\320\316\302\305\315\334 / \315\305\322 \324\320\316\315\322\316\302"
+                : g_f.clock
+                    ? "\317\300\327\312\310 \322\300\312\322\316\302 / \317\320\316\302\305\320\334\322\305 SCL"
+                : g_v.uart
+                    ? "\315\305\322 \323\302\305\320\305\315\315\316\303\316 UART"
+                    : "\321\302\305\320\334\322\305 \321 \316\321\326\310\313\313\316\303\320\300\314\314\316\311",
+                TH.mark);
         }
     }
 }
 
 static void drawWave(Lcd& tft) {
-    if(g_smart && g_phase==P_DONE){g_waveNew=false;smartPanel(tft);return;}
-    static const char* const VDIV[] = { "10mV", "20mV", "50mV", "0.1V", "0.2V", "0.5V", "1V", "2V", "5V", "10V" };
+    if (g_smart && g_phase == P_DONE) {
+        g_waveNew = false;
+        smartPanel(tft);
+        return;
+    }
+    static const char* const VDIV[] = {"10mV", "20mV", "50mV", "0.1V", "0.2V",
+                                       "0.5V", "1V",   "2V",   "5V",   "10V"};
     g_waveBusy = true;
     g_waveNew = false;
-    Link::wave(g_wave, g_waveN, g_waveHz, "insp", "insp", false);    // the page has it in both views
-    if (showChars()) { g_waveBusy = false; drawChars(tft); return; }
-    if (showLines()) { g_waveBusy = false; drawLines(tft, false); return; }
+    Link::wave(g_wave, g_waveN, g_waveHz, "insp", "insp", false); // the page has it in both views
+    if (showChars()) {
+        g_waveBusy = false;
+        drawChars(tft);
+        return;
+    }
+    if (showLines()) {
+        g_waveBusy = false;
+        drawLines(tft, false);
+        return;
+    }
     tft.fillRect(0, WAVE_Y, 320, WAVE_H, TH.bg);
-    tft.drawRoundRect(0,WAVE_Y,320,WAVE_H,5,TH.line);
-    const int16_t top = WAVE_Y + 12, h = WAVE_H - 13;     // the labels above the trace
+    tft.drawRoundRect(0, WAVE_Y, 320, WAVE_H, 5, TH.line);
+    const int16_t top = WAVE_Y + 12, h = WAVE_H - 13; // the labels above the trace
     const int32_t zero = (int32_t)Frontend::zeroCounts();
     int32_t wLo = zero, wHi = zero;
     for (uint16_t i = 0; i < g_waveN; i++) {
         int32_t v = g_wave[i] & 0x0FFF;
-        if (v < wLo) wLo = v;
-        if (v > wHi) wHi = v;
+        if (v < wLo)
+            wLo = v;
+        if (v > wHi)
+            wHi = v;
     }
     int32_t m = (wHi - wLo) / 10, least = (int32_t)Frontend::countsPerVolt();
-    wLo -= m; wHi += m;
-    if (wHi - wLo < least) { int32_t c = (wHi + wLo) / 2; wLo = c - least / 2; wHi = c + least / 2; }
+    wLo -= m;
+    wHi += m;
+    if (wHi - wLo < least) {
+        int32_t c = (wHi + wLo) / 2;
+        wLo = c - least / 2;
+        wHi = c + least / 2;
+    }
     const int32_t span = wHi - wLo;
     auto yOf = [&](int32_t v) -> int16_t {
         int32_t y = top + h - 1 - (v - wLo) * (h - 1) / span;
         return (int16_t)(y < top ? top : y > top + h - 1 ? top + h - 1 : y);
     };
-    for(int x=20;x<319;x+=40)for(int y=top+2;y<top+h;y+=6)tft.drawPixel(x,y,TH.line);
+    for (int x = 20; x < 319; x += 40)
+        for (int y = top + 2; y < top + h; y += 6)
+            tft.drawPixel(x, y, TH.line);
     int16_t yz = yOf(zero);
-    for (int16_t x = 2; x < 318; x += 4) tft.drawPixel(x, yz, TH.muted);
+    for (int16_t x = 2; x < 318; x += 4)
+        tft.drawPixel(x, yz, TH.muted);
     if (g_waveN) {
         uint16_t n = g_waveN;
         for (int16_t x = 0; x < 318; x++) {
             uint16_t a = (uint16_t)((uint32_t)x * n / 318), b = (uint16_t)((uint32_t)(x + 1) * n / 318);
-            if (b <= a) b = (uint16_t)(a + 1);
+            if (b <= a)
+                b = (uint16_t)(a + 1);
             uint16_t lo = 0x0FFF, hi = 0;
             // from the last sample of the column before: an edge that falls
             // between two columns is still drawn as a line, not left as a gap
             for (uint16_t i = a ? a - 1 : 0; i < b && i < n; i++) {
                 uint16_t v = g_wave[i] & 0x0FFF;
-                if (v < lo) lo = v;
-                if (v > hi) hi = v;
+                if (v < lo)
+                    lo = v;
+                if (v > hi)
+                    hi = v;
             }
             int16_t y1 = yOf(hi), y2 = yOf(lo);
             tft.drawFastVLine((int16_t)(x + 1), y1, (int16_t)(y2 - y1 + 1), TH.trace);
@@ -1050,46 +1300,89 @@ static void drawWave(Lcd& tft) {
     tft.setTextSize(1);
     tft.setTextColor(TH.muted, TH.bg);
     tft.setCursor(4, WAVE_Y + 3);
-    tft.print('R'); tft.print(Frontend::range()); tft.print(" (");
+    tft.print('R');
+    tft.print(Frontend::range());
+    tft.print(" (");
     tft.print(VDIV[Frontend::range() > 9 ? 9 : Frontend::range()]);
     tft.print("/\304\305\313)");
     if (g_waveN && g_waveHz) {
         uint32_t us = (uint32_t)((uint64_t)g_waveN * 1000000u / g_waveHz);
         tft.setCursor(268, WAVE_Y + 3);
-        if (us >= 1000) { tft.print(us / 1000); tft.print('.'); tft.print((us / 100) % 10); tft.print(" ms"); }
-        else            { tft.print(us); tft.print(" us"); }
+        if (us >= 1000) {
+            tft.print(us / 1000);
+            tft.print('.');
+            tft.print((us / 100) % 10);
+            tft.print(" ms");
+        } else {
+            tft.print(us);
+            tft.print(" us");
+        }
     }
     g_waveBusy = false;
 }
 
-static const char* localText(const char* x){
-    if(!strcmp(x,"rail, or TTL idle"))return "\330\310\315\300 / TTL \317\316\312\316\311";
-    if(!strcmp(x,"rail"))return "\317\310\322\300\315\310\305";
-    if(!strcmp(x,"RS232 idle"))return "RS232 \317\316\312\316\311";
-    if(!strcmp(x,"mark, no traffic"))return "\315\305\322 \304\300\315\315\333\325";
-    if(!strcmp(x,"steady"))return "\317\316\321\322\316\337\315\315\316\305";
-    if(!strcmp(x,"3.3V logic"))return "\313\316\303\310\312\300 3.3V";
-    if(!strcmp(x,"5V logic"))return "\313\316\303\310\312\300 5V";
-    if(!strcmp(x,"stuffed: 5 bits at most"))return "\302\321\322\300\302\312\300 \317\316\321\313\305 5 \301\310\322";
-    if(!strcmp(x,"B (+) wire, rests high"))return "B (+) \317\316\312\316\311 \302\333\321\316\312\310\311";
-    if(!strcmp(x,"A (-) wire, rests low"))return "A (-) \317\316\312\316\311 \315\310\307\312\310\311";
-    if(!strcmp(x,"24V bus"))return "\330\310\315\300 24V";
-    if(!strcmp(x,"12V bus"))return "\330\310\315\300 12V";
-    if(!strcmp(x,"unknown"))return "\315\305\310\307\302\305\321\322\315\316";
-    if(!strcmp(x,"activity"))return "\305\321\322\334 \321\310\303\315\300\313";
-    if(!strcmp(x,"LIN 2.x, enhanced checksum"))return "LIN 2.X \320\300\321\330. \321\323\314\314\300";
-    if(!strcmp(x,"LIN 1.x, classic checksum"))return "LIN 1.X \316\301\333\327\315\300\337 \321\323\314\314\300";
-    if(!strcmp(x,"no slave answered"))return "\315\305\322 \316\322\302\305\322\300";
-    if(!strcmp(x,"no LIN frame read"))return "\315\305\322 \312\300\304\320\300 LIN";
-    if(!strcmp(x,"I2C SDA, SPI, or a GPIO?"))return "I2C SDA, SPI \310\313\310 GPIO?";
-    if(!strcmp(x,"Modbus RTU: CRC-16 holds"))return "MODBUS RTU CRC-16 OK";
-    if(!strcmp(x,"not serial"))return "\315\305 UART";
+static const char* localText(const char* x) {
+    if (!strcmp(x, "rail, or TTL idle"))
+        return "\330\310\315\300 / TTL \317\316\312\316\311";
+    if (!strcmp(x, "rail"))
+        return "\317\310\322\300\315\310\305";
+    if (!strcmp(x, "RS232 idle"))
+        return "RS232 \317\316\312\316\311";
+    if (!strcmp(x, "mark, no traffic"))
+        return "\315\305\322 \304\300\315\315\333\325";
+    if (!strcmp(x, "steady"))
+        return "\317\316\321\322\316\337\315\315\316\305";
+    if (!strcmp(x, "3.3V logic"))
+        return "\313\316\303\310\312\300 3.3V";
+    if (!strcmp(x, "5V logic"))
+        return "\313\316\303\310\312\300 5V";
+    if (!strcmp(x, "stuffed: 5 bits at most"))
+        return "\302\321\322\300\302\312\300 \317\316\321\313\305 5 \301\310\322";
+    if (!strcmp(x, "B (+) wire, rests high"))
+        return "B (+) \317\316\312\316\311 \302\333\321\316\312\310\311";
+    if (!strcmp(x, "A (-) wire, rests low"))
+        return "A (-) \317\316\312\316\311 \315\310\307\312\310\311";
+    if (!strcmp(x, "24V bus"))
+        return "\330\310\315\300 24V";
+    if (!strcmp(x, "12V bus"))
+        return "\330\310\315\300 12V";
+    if (!strcmp(x, "unknown"))
+        return "\315\305\310\307\302\305\321\322\315\316";
+    if (!strcmp(x, "activity"))
+        return "\305\321\322\334 \321\310\303\315\300\313";
+    if (!strcmp(x, "LIN 2.x, enhanced checksum"))
+        return "LIN 2.X \320\300\321\330. \321\323\314\314\300";
+    if (!strcmp(x, "LIN 1.x, classic checksum"))
+        return "LIN 1.X \316\301\333\327\315\300\337 \321\323\314\314\300";
+    if (!strcmp(x, "no slave answered"))
+        return "\315\305\322 \316\322\302\305\322\300";
+    if (!strcmp(x, "no LIN frame read"))
+        return "\315\305\322 \312\300\304\320\300 LIN";
+    if (!strcmp(x, "I2C SDA, SPI, or a GPIO?"))
+        return "I2C SDA, SPI \310\313\310 GPIO?";
+    if (!strcmp(x, "Modbus RTU: CRC-16 holds"))
+        return "MODBUS RTU CRC-16 OK";
+    if (!strcmp(x, "not serial"))
+        return "\315\305 UART";
     static char buf[42];
-    const char* q=strstr(x,", bursts of ");
-    if(q){snprintf(buf,sizeof(buf),"%.*s \317\300\312\305\322 %s",int(q-x),x,q+12);return buf;}
-    if(!strncmp(x,"duty ",5)){snprintf(buf,sizeof(buf),"\304\316\313\337 %s",x+5);return buf;}
-    if(!strncmp(x,"not serial: ",12)){snprintf(buf,sizeof(buf),"\315\305 UART %u%%",unsigned(atoi(x+12)));return buf;}
-    if(strstr(x," IDs, ")){snprintf(buf,sizeof(buf),"ID %u \301\305\307 \316\322\302\305\322\300 %u",unsigned(atoi(x)),unsigned(atoi(strchr(x,',')+1)));return buf;}
+    const char* q = strstr(x, ", bursts of ");
+    if (q) {
+        snprintf(buf, sizeof(buf), "%.*s \317\300\312\305\322 %s", int(q - x), x, q + 12);
+        return buf;
+    }
+    if (!strncmp(x, "duty ", 5)) {
+        snprintf(buf, sizeof(buf), "\304\316\313\337 %s", x + 5);
+        return buf;
+    }
+    if (!strncmp(x, "not serial: ", 12)) {
+        snprintf(buf, sizeof(buf), "\315\305 UART %u%%", unsigned(atoi(x + 12)));
+        return buf;
+    }
+    if (strstr(x, " IDs, ")) {
+        snprintf(buf, sizeof(buf), "ID %u \301\305\307 \316\322\302\305\322\300 %u", unsigned(atoi(x)),
+                 unsigned(atoi(strchr(x, ',') + 1)));
+        return buf;
+    }
     return x;
 }
 static void drawResult(Lcd& tft) {
@@ -1100,7 +1393,7 @@ static void drawResult(Lcd& tft) {
     // what it is, big (DIN 1451, Din.cpp)
     Din::Text big(tft, Din::BIG, 8, VERDICT_Y);
     big.color(TH.text, TH.bg);
-    tft.fillRoundRect(1,VERDICT_Y,4,51,2,TH.trace);
+    tft.fillRoundRect(1, VERDICT_Y, 4, 51, 2, TH.trace);
     big.print(localText(g_v.name));
     if (g_found.uart && g_found.baud) {
         big.print(' ');
@@ -1113,21 +1406,37 @@ static void drawResult(Lcd& tft) {
         t.color(TH.trace, TH.bg);
         Frontend::printVolts(t, g_f.meanMv, 2, true);
         t.color(TH.text2, TH.bg);
-        t.print("  "); t.print(localText(g_v.note));
+        t.print("  ");
+        t.print(localText(g_v.note));
     } else if (g_found.uart) {
         if (g_found.baud) {
             t.color(TH.trace, TH.bg);
-            if (g_v.lin) t.print(g_linEnhanced ? "2.x" : g_linClassic ? "1.x" : "LIN");
-            else { t.print(g_found.dataBits); t.print(g_found.parity); t.print(g_found.stopBits); }
+            if (g_v.lin)
+                t.print(g_linEnhanced ? "2.x" : g_linClassic ? "1.x" : "LIN");
+            else {
+                t.print(g_found.dataBits);
+                t.print(g_found.parity);
+                t.print(g_found.stopBits);
+            }
             t.print("  ");
             t.color(g_score >= 90 ? TH.ok : TH.err, TH.bg);
-            t.print(g_score); t.print("% \310\307 "); t.print(g_scored);
+            t.print(g_score);
+            t.print("% \310\307 ");
+            t.print(g_scored);
         } else {
             t.color(TH.err, TH.bg);
             t.print("\315\305\322 \312\300\304\320\316\302 UART");
         }
-        if (g_v.lin && g_v.info[0]) { t.at(8, NOTE_Y); t.color(TH.text2, TH.bg); t.print(localText(g_v.info)); }  // the version is on the line above
-        else if (g_v.note[0]) { t.at(8, NOTE_Y); t.color(TH.text2, TH.bg); t.print(localText(g_v.note)); }
+        if (g_v.lin && g_v.info[0]) {
+            t.at(8, NOTE_Y);
+            t.color(TH.text2, TH.bg);
+            t.print(localText(g_v.info));
+        } // the version is on the line above
+        else if (g_v.note[0]) {
+            t.at(8, NOTE_Y);
+            t.color(TH.text2, TH.bg);
+            t.print(localText(g_v.note));
+        }
     } else {
         if (g_v.info[0]) {
             t.color(TH.trace, TH.bg);
@@ -1138,16 +1447,21 @@ static void drawResult(Lcd& tft) {
         t.print(localText(g_v.note));
     }
 
-    if (showLines()) drawLines(tft, true);       // the screen is new: rule, frame and all
-    else             drawWave(tft);
+    if (showLines())
+        drawLines(tft, true); // the screen is new: rule, frame and all
+    else
+        drawWave(tft);
 
     // the features, small, under the picture
     tft.setTextSize(1);
     tft.setTextColor(TH.text2, TH.bg);
     tft.setCursor(8, DET_Y);
-    tft.print("\314\310\315 ");   Frontend::printVolts(tft, g_f.loMv, 2, true);
-    tft.print("  \314\300\312\321 "); Frontend::printVolts(tft, g_f.hiMv, 2, true);
-    tft.print("  \321\320\305\304 "); Frontend::printVolts(tft, g_f.meanMv, 2, true);
+    tft.print("\314\310\315 ");
+    Frontend::printVolts(tft, g_f.loMv, 2, true);
+    tft.print("  \314\300\312\321 ");
+    Frontend::printVolts(tft, g_f.hiMv, 2, true);
+    tft.print("  \321\320\305\304 ");
+    Frontend::printVolts(tft, g_f.meanMv, 2, true);
     tft.setCursor(8, DET_Y + 12);
     if (g_f.clipped) {
         tft.setTextColor(TH.err, TH.bg);
@@ -1155,11 +1469,16 @@ static void drawResult(Lcd& tft) {
         tft.setTextColor(TH.text2, TH.bg);
     }
     if (g_f.active) {
-        tft.print("\324\320\316\315\322 "); tft.print(g_f.edgesPerS); tft.print("/s  ");
-        tft.print(g_f.highPct); tft.print("% \302\333\321. \310\314\317. ");
+        tft.print("\324\320\316\315\322 ");
+        tft.print(g_f.edgesPerS);
+        tft.print("/s  ");
+        tft.print(g_f.highPct);
+        tft.print("% \302\333\321. \310\314\317. ");
         if (g_f.minRunNs) {
             printTime(tft, g_f.minRunNs);
-            tft.print(" ~"); tft.print(1000000000u / g_f.minRunNs); tft.print("/s");
+            tft.print(" ~");
+            tft.print(1000000000u / g_f.minRunNs);
+            tft.print("/s");
         } else {
             tft.print("> 0.5 ms");
         }
@@ -1172,7 +1491,8 @@ static void drawResult(Lcd& tft) {
 static void startPhase(uint8_t ph) {
     Acq::pause();
     accReset();
-    if (ph == P_EDGES) g_nRuns = 0;         // kept after, to be read over SWD
+    if (ph == P_EDGES)
+        g_nRuns = 0; // kept after, to be read over SWD
     g_phase = ph;
     Acq::resume();
     g_t0 = millis();
@@ -1186,25 +1506,31 @@ static void settleThen(uint8_t ph) {
 static void mbReset();
 
 static void begin(Lcd& tft, bool full = false) {
-    g_fixedResult=false;
-    g_linesKeep = g_linesN;                 // what the readings before found holds
+    g_fixedResult = false;
+    g_linesKeep = g_linesN; // what the readings before found holds
     g_mon = false;
     g_full = full;
     g_hint = false;
-    g_timing={};
+    g_timing = {};
     g_f = Feat();
     waveReset();
     mbReset();
     g_teach = 0;
     g_found = Found();
-    g_rxMs=0;
+    g_rxMs = 0;
     g_rxN = 0;
     g_rx[0] = 0;
-    g_txtN = 0; g_txtNew = false;
-    g_decided = false; g_retried = false; g_relearns = 0;
-    g_first9600 = true; g_at9600 = false;
-    g_score = 0; g_scored = 0;
-    g_idleWait = false; g_traffic = false;
+    g_txtN = 0;
+    g_txtNew = false;
+    g_decided = false;
+    g_retried = false;
+    g_relearns = 0;
+    g_first9600 = true;
+    g_at9600 = false;
+    g_score = 0;
+    g_scored = 0;
+    g_idleWait = false;
+    g_traffic = false;
     Acq::pause();
     Frontend::setCouplingDC(true);
     Frontend::setRange(RANGE_WIDE);
@@ -1215,10 +1541,12 @@ static void begin(Lcd& tft, bool full = false) {
     settleThen(P_WIDE);
 }
 
-void enter(Lcd& tft, Source src, bool voltage,bool smart) {
-    g_smart=smart;
+void enter(Lcd& tft, Source src, bool voltage, bool smart) {
+    g_smart = smart;
     Keys::sync();
-    g_src = src;g_meterBar=voltage;g_meterTime=millis()-500;
+    g_src = src;
+    g_meterBar = voltage;
+    g_meterTime = millis() - 500;
     g_shown = false;
     linesClear();
     begin(tft);
@@ -1231,13 +1559,16 @@ static int32_t toMv(int32_t counts) {
 // The most sensitive range from RANGE_MIN up that holds what was seen.
 static uint8_t pickRange(int32_t maxAbsMv) {
     for (uint8_t r = RANGE_MIN; r < RANGE_WIDE; r++)
-        if ((int64_t)maxAbsMv * Frontend::countsPerVoltAt(r) / 1000 < FIT_COUNTS) return r;
+        if ((int64_t)maxAbsMv * Frontend::countsPerVoltAt(r) / 1000 < FIT_COUNTS)
+            return r;
     return RANGE_WIDE;
 }
 
 // A result: on the screen, and in hands-off a beep and the watch on it.
 static uint32_t g_results;
-uint32_t results() { return g_results; }
+uint32_t results() {
+    return g_results;
+}
 
 // The result for the page on the PC (Link.h): what the screen shows, as JSON.
 // The result for the page (apre protocol 1, "insp"): its class, what the
@@ -1245,51 +1576,75 @@ uint32_t results() { return g_results; }
 static void linkResult() {
     char buf[400];
     Link::Json j(buf, sizeof(buf));
-    const char* cls = g_v.showLevel ? "level" : g_v.lin ? "lin" : g_found.uart ? "uart"
-                    : !strncmp(g_v.name, "PWM", 3) ? "pwm" : !strncmp(g_v.name, "CAN", 3) ? "can"
-                    : !strncmp(g_v.name, "I2C SCL", 7) ? "clock" : "other";
+    const char* cls = g_v.showLevel                      ? "level"
+                      : g_v.lin                          ? "lin"
+                      : g_found.uart                     ? "uart"
+                      : !strncmp(g_v.name, "PWM", 3)     ? "pwm"
+                      : !strncmp(g_v.name, "CAN", 3)     ? "can"
+                      : !strncmp(g_v.name, "I2C SCL", 7) ? "clock"
+                                                         : "other";
     j.str("t", "insp").str("class", cls).str("name", g_v.name);
     if (g_found.uart && g_found.baud) {
         j.num("baud", (int32_t)g_found.baud).num("scorePm", g_score * 10);
         if (g_v.lin) {
-            j.num("headers", (int32_t)g_linHeaders).num("recessiveMv", g_f.hiMv).num("dominantMv", g_f.loMv)
-             .str("checksum", g_linEnhanced ? "enhanced" : g_linClassic ? "classic" : "none");
+            j.num("headers", (int32_t)g_linHeaders)
+                .num("recessiveMv", g_f.hiMv)
+                .num("dominantMv", g_f.loMv)
+                .str("checksum", g_linEnhanced  ? "enhanced"
+                                 : g_linClassic ? "classic"
+                                                : "none");
         } else {
-            char fmt[4] = { (char)('0' + g_found.dataBits), g_found.parity, (char)('0' + g_found.stopBits), 0 };
+            char fmt[4] = {(char)('0' + g_found.dataBits), g_found.parity, (char)('0' + g_found.stopBits), 0};
             j.str("fmt", fmt).num("frames", (int32_t)g_scored);
-            if (g_mbOk) j.flag("modbus", true);
+            if (g_mbOk)
+                j.flag("modbus", true);
         }
     }
-    if (cls[0] == 'p') j.num("hz", (int32_t)g_f.freqHz).num("dutyPm", g_f.dutyPm);
-    if (cls[0] == 'c' && cls[1] == 'l') j.num("hz", (int32_t)g_f.clockHz).num("perBurst", g_f.perBurst);
+    if (cls[0] == 'p')
+        j.num("hz", (int32_t)g_f.freqHz).num("dutyPm", g_f.dutyPm);
+    if (cls[0] == 'c' && cls[1] == 'l')
+        j.num("hz", (int32_t)g_f.clockHz).num("perBurst", g_f.perBurst);
     if (cls[0] == 'c' && cls[1] == 'a') {
-        static const uint32_t STD[] = { 125000, 250000, 500000, 1000000 };
+        static const uint32_t STD[] = {125000, 250000, 500000, 1000000};
         uint32_t rate = g_f.minRunNs ? 1000000000u / g_f.minRunNs : 0;
         uint32_t std = snapTo(rate, STD, 4);
         j.num("bitrate", (int32_t)(std ? std : rate))
-         .num("recessiveMv", g_f.restHigh ? g_f.hiMv : g_f.loMv).num("dominantMv", g_f.restHigh ? g_f.loMv : g_f.hiMv);
+            .num("recessiveMv", g_f.restHigh ? g_f.hiMv : g_f.loMv)
+            .num("dominantMv", g_f.restHigh ? g_f.loMv : g_f.hiMv);
     }
-    if (g_v.info[0]) j.str("info", g_v.info);
-    if (g_v.note && g_v.note[0]) j.str("note", g_v.note);
-    j.num("loMv", g_f.loMv).num("hiMv", g_f.hiMv).num("meanMv", g_f.meanMv).num("range", g_f.range)
-     .flag("active", g_f.active);
-    if (g_f.clipped) j.flag("clipped", true);
-    if (Config::demo) j.flag("demo", true);
+    if (g_v.info[0])
+        j.str("info", g_v.info);
+    if (g_v.note && g_v.note[0])
+        j.str("note", g_v.note);
+    j.num("loMv", g_f.loMv)
+        .num("hiMv", g_f.hiMv)
+        .num("meanMv", g_f.meanMv)
+        .num("range", g_f.range)
+        .flag("active", g_f.active);
+    if (g_f.clipped)
+        j.flag("clipped", true);
+    if (Config::demo)
+        j.flag("demo", true);
     Link::result(j.done());
 }
 
 static void finish(Lcd& tft) {
     g_results++;
-    if (readUart()) g_linesKeep = g_linesN;
-    else            linesCut(g_linesKeep);
+    if (readUart())
+        g_linesKeep = g_linesN;
+    else
+        linesCut(g_linesKeep);
     g_phase = P_DONE;
     drawResult(tft);
     linkResult();
     g_drawMs = millis();
-    g_watch={};
-    if (!Config::handsOff) return;
-    if (!g_f.active) Beep::tone(g_f.meanMv > -250 && g_f.meanMv < 250 ? 1000 : 2000, 80);   // GND, another level
-    else             Beep::tone(3000, 150);                                                 // a line that moves
+    g_watch = {};
+    if (!Config::handsOff)
+        return;
+    if (!g_f.active)
+        Beep::tone(g_f.meanMv > -250 && g_f.meanMv < 250 ? 1000 : 2000, 80); // GND, another level
+    else
+        Beep::tone(3000, 150); // a line that moves
     Acq::pause();
     clearMonitor();
     g_mon = true;
@@ -1297,23 +1652,29 @@ static void finish(Lcd& tft) {
     g_monMs = millis();
     g_offRestMs = 0;
     Rs232::Stats st = Rs232::stats();
-    g_frMs = g_monMs; g_frGood = st.bytes; g_frBad = st.framingErrors + st.parityErrors;
+    g_frMs = g_monMs;
+    g_frGood = st.bytes;
+    g_frBad = st.framingErrors + st.parityErrors;
 }
 
 // A serial result whose frames stopped holding: another speed or frame on the
 // same levels (the levels alone do not show it). Over FRAMES_MS, a quarter of
 // the frames bad, four at least; or the decoder found another speed.
 static bool framesChanged() {
-    if (!g_found.uart || g_v.lin) return false;
+    if (!g_found.uart || g_v.lin)
+        return false;
     uint32_t now = millis();
-    if (now - g_frMs < FRAMES_MS) return false;
+    if (now - g_frMs < FRAMES_MS)
+        return false;
     Rs232::Stats st = Rs232::stats();
     uint32_t good = st.bytes, bad = st.framingErrors + st.parityErrors;
     uint32_t dGood = good >= g_frGood ? good - g_frGood : good;
-    uint32_t dBad  = bad >= g_frBad ? bad - g_frBad : bad;
-    g_frMs = now; g_frGood = good; g_frBad = bad;
-    uint32_t a=st.baud,b=g_found.baud,d=a>b?a-b:b-a;
-    return g_watch.frames(dGood,dBad,st.locked && a && b && d*20>b);
+    uint32_t dBad = bad >= g_frBad ? bad - g_frBad : bad;
+    g_frMs = now;
+    g_frGood = good;
+    g_frBad = bad;
+    uint32_t a = st.baud, b = g_found.baud, d = a > b ? a - b : b - a;
+    return g_watch.frames(dGood, dBad, st.locked && a && b && d * 20 > b);
 }
 
 // The shortest pulse of the line, as measured before it is read. Not on a
@@ -1321,7 +1682,9 @@ static bool framesChanged() {
 // line has at mark (a volt or two) are no bits of its own. Taken for them,
 // 9600 was not tried first and the frames that came were found "off the
 // grid": a lone message gave "RS232" and nothing more (apre-510 v0.31).
-static uint32_t lineRunNs() { return g_idleWait ? 0 : g_f.minRunNs; }
+static uint32_t lineRunNs() {
+    return g_idleWait ? 0 : g_f.minRunNs;
+}
 
 // Sets the decoder going on a line that looks serial, at a rate that gives
 // eight samples a bit or more on the shortest pulse seen.
@@ -1332,7 +1695,10 @@ static void startUart(Lcd& tft) {
         uint32_t baud = 1000000000u / runNs;
         rate = UART_RATES[sizeof(UART_RATES) / sizeof(UART_RATES[0]) - 1];
         for (uint8_t i = 0; i < sizeof(UART_RATES) / sizeof(UART_RATES[0]); i++)
-            if (UART_RATES[i] >= 8 * baud) { rate = UART_RATES[i]; break; }
+            if (UART_RATES[i] >= 8 * baud) {
+                rate = UART_RATES[i];
+                break;
+            }
     }
     // 9600 first, the speed most lines have: given outright, with
     // only the frame to learn, it is read sooner and cannot be mislearnt. Not
@@ -1341,40 +1707,49 @@ static void startUart(Lcd& tft) {
     // shorter (under two thirds of a bit): the I2C SDA demo, pulses of a few
     // us read at 100 kS/s, came out "TTL 9600 7N1 100%" (apre-210 v0.03). A
     // line with no pulse seen yet (waited on from rest) still tries 9600 first.
-    g_at9600 = g_first9600 && !g_v.lin && runNs <= 156000
-            && (runNs == 0 || runNs >= 70000);
+    g_at9600 = g_first9600 && !g_v.lin && runNs <= 156000 && (runNs == 0 || runNs >= 70000);
     g_first9600 = false;
-    if (g_at9600) rate = UART_RATES[0];
+    if (g_at9600)
+        rate = UART_RATES[0];
     // a quiet line has shown no pulse to size the rate by: after 9600, the
     // fastest, which reads every speed up to 115200
-    else if (g_idleWait) rate = UART_RATES[sizeof(UART_RATES) / sizeof(UART_RATES[0]) - 1];
+    else if (g_idleWait)
+        rate = UART_RATES[sizeof(UART_RATES) / sizeof(UART_RATES[0]) - 1];
     Acq::pause();
     g_phase = P_SETTLE;
-    while (Rs232::read() >= 0) {}
+    while (Rs232::read() >= 0) {
+    }
     Rs232::setInverted(g_v.inverted);
     Rs232::setZeroCross(g_v.zeroCross);
-    if (g_at9600) Rs232::setFixedBaud(9600, true);
-    else          Rs232::setFixedBaud(g_v.lin ? g_linBaud : 0);
+    if (g_at9600)
+        Rs232::setFixedBaud(9600, true);
+    else
+        Rs232::setFixedBaud(g_v.lin ? g_linBaud : 0);
     Rs232::setBreaks(g_v.lin);
-    linesCut(g_linesKeep);                  // a try before this one in the same reading did not hold
-    if (g_v.lin) linReset();
+    linesCut(g_linesKeep); // a try before this one in the same reading did not hold
+    if (g_v.lin)
+        linReset();
     Rs232::reset();
     // RS232 waited on from rest: its threshold is zero volts from the start,
     // so the decoder reads the block in which it learns the levels too.
-    if (g_idleWait && g_v.zeroCross) Rs232::setThreshold(Rs232::zeroCounts());
+    if (g_idleWait && g_v.zeroCross)
+        Rs232::setThreshold(Rs232::zeroCounts());
     Rs232::clearCounts();
     Acq::setSampleRate(rate);
     Acq::discard();
     Acq::resume();
     g_decided = false;
-    g_waveN = 0; g_waveSpan = 0;          // pictures at the rate it is read at from here on
+    g_waveN = 0;
+    g_waveSpan = 0; // pictures at the rate it is read at from here on
     g_found.uart = true;
     g_found.inverted = g_v.inverted;
     g_found.rateHz = Acq::sampleRate();
     g_traffic = false;
     g_waitT0 = millis();
-    if (g_idleWait) drawWaiting(tft);
-    else            drawBusy(tft, "\327\322\305\315\310\305 \313\310\315\310\310");
+    if (g_idleWait)
+        drawWaiting(tft);
+    else
+        drawBusy(tft, "\327\322\305\315\310\305 \313\310\315\310\310");
     settleThen(P_UART);
 }
 
@@ -1408,19 +1783,27 @@ static void finishSteady(Lcd& tft) {
 static void startUart(Lcd& tft);
 
 static void finishUart(Lcd& tft) {
-    Rs232::Stats  st = Rs232::stats();
+    Rs232::Stats st = Rs232::stats();
     Rs232::Format fm = Rs232::format();
-    if (g_v.lin) {                              // scored on its frames: headers whose sync and parity held
+    if (g_v.lin) { // scored on its frames: headers whose sync and parity held
         uint8_t ids = 0, silent = 0;
-        for (uint8_t i = 0; i < 64; i++) if (g_linIds[i].seen) { ids++; if (!g_linIds[i].answered) silent++; }
+        for (uint8_t i = 0; i < 64; i++)
+            if (g_linIds[i].seen) {
+                ids++;
+                if (!g_linIds[i].answered)
+                    silent++;
+            }
         g_scored = g_linHeaders;
         g_score = g_linHeaders ? (uint8_t)(g_linGood * 100 / g_linHeaders) : 0;
         if (g_linGood) {
             g_found.baud = g_linBaud;
-            g_found.dataBits = 8; g_found.parity = 'N'; g_found.stopBits = 1;
+            g_found.dataBits = 8;
+            g_found.parity = 'N';
+            g_found.stopBits = 1;
             snprintf(g_v.info, sizeof(g_v.info), "%u IDs, %u silent", ids, silent);
-            g_v.note = g_linEnhanced ? "LIN 2.x, enhanced checksum"
-                     : g_linClassic  ? "LIN 1.x, classic checksum" : "no slave answered";
+            g_v.note = g_linEnhanced  ? "LIN 2.x, enhanced checksum"
+                       : g_linClassic ? "LIN 1.x, classic checksum"
+                                      : "no slave answered";
         } else {
             snprintf(g_v.info, sizeof(g_v.info), "no LIN frame read");
             g_found.uart = false;
@@ -1438,39 +1821,47 @@ static void finishUart(Lcd& tft) {
     // before the reading, the shortest that came again): a UART's shortest is
     // a bit. DMX512 at 250 kbit/s was "115200 7O1 91%", its 4 us bits half of
     // one at 115200, its few edges near enough to the grid.
-    bool tooFast=g_decided && st.locked && st.baud && lineRunNs()
-        && (uint64_t)lineRunNs()*st.baud<600000000ull;
-    if(tooFast)offGrid=true;
-    if (g_at9600) {                             // the try at 9600: taken only if the frames hold
+    bool tooFast =
+        g_decided && st.locked && st.baud && lineRunNs() && (uint64_t)lineRunNs() * st.baud < 600000000ull;
+    if (tooFast)
+        offGrid = true;
+    if (g_at9600) { // the try at 9600: taken only if the frames hold
         uint32_t good = g_decided ? st.bytes - g_b0 : 0, bad = st.framingErrors + st.parityErrors;
         if (!(g_decided && good + bad >= 8 && good * 10 >= (good + bad) * 9) || offGrid) {
-            g_rxN = 0; g_rx[0] = 0; g_txtN = 0; g_txtNew = false;
+            g_rxN = 0;
+            g_rx[0] = 0;
+            g_txtN = 0;
+            g_txtNew = false;
             mbReset();
-            startUart(tft);                     // not 9600: worked out from the line
+            startUart(tft); // not 9600: worked out from the line
             return;
         }
     }
-    if (!g_decided && g_v.retry && !g_retried) {   // nothing read: the other way up, once
+    if (!g_decided && g_v.retry && !g_retried) { // nothing read: the other way up, once
         g_retried = true;
         g_v.inverted = !g_v.inverted;
         startUart(tft);
         return;
     }
-    if (!g_decided && g_v.retry && !g_v.note[0]) g_v.note = "I2C SDA, SPI, or a GPIO?";
-    if (g_mbOk) g_v.note = "Modbus RTU: CRC-16 holds";
+    if (!g_decided && g_v.retry && !g_v.note[0])
+        g_v.note = "I2C SDA, SPI, or a GPIO?";
+    if (g_mbOk)
+        g_v.note = "Modbus RTU: CRC-16 holds";
     if (g_decided && st.locked && st.baud) {
         g_found.baud = st.baud;
         g_found.dataBits = fm.dataBits;
         g_found.parity = fm.parity;
         g_found.stopBits = fm.stopBits;
         uint32_t good = st.bytes - g_b0;
-        uint32_t bad = st.framingErrors + st.parityErrors;  // counted from the moment the frame was settled
+        uint32_t bad = st.framingErrors + st.parityErrors; // counted from the moment the frame was settled
         g_scored = good + bad;
         g_score = g_scored ? (uint8_t)(good * 100 / g_scored) : 0;
-        if (tooFast || (g_scored<8 && !g_mbOk)) g_score=0;
-        if (offGrid && edges) {                 // the share of edges on the grid, at most
+        if (tooFast || (g_scored < 8 && !g_mbOk))
+            g_score = 0;
+        if (offGrid && edges) { // the share of edges on the grid, at most
             uint8_t on = (uint8_t)(st.edgesOn * 100 / edges);
-            if (on < g_score) g_score = on;
+            if (on < g_score)
+                g_score = on;
         }
     }
     // RS232 and TTL serial are the standard speeds only. Anything else that
@@ -1487,7 +1878,8 @@ static void finishUart(Lcd& tft) {
         finish(tft);
         return;
     }
-    if (odd) g_score = 0;                       // learnt again like any bad reading, then not serial
+    if (odd)
+        g_score = 0; // learnt again like any bad reading, then not serial
     // A good line read badly once in a while: learning that starts in the
     // middle of a burst can take a wrong start bit and settle on a frame
     // that does not hold (60..76 % on clean RS232 at 19200 and 115200, about
@@ -1502,11 +1894,14 @@ static void finishUart(Lcd& tft) {
     // Frames that hold only now and then are not a serial line: a data line
     // read as one finds 'frames' too (83..93 % on the demo I2C lines).
     if (g_found.baud && g_score < 90) {
-        if (odd) strcpy(g_v.info, "not serial");
-        else     snprintf(g_v.info, sizeof(g_v.info), "not serial: %u%% fit", g_score);
+        if (odd)
+            strcpy(g_v.info, "not serial");
+        else
+            snprintf(g_v.info, sizeof(g_v.info), "not serial: %u%% fit", g_score);
         g_found.baud = 0;
         g_found.uart = false;
-        if (!g_v.note[0]) g_v.note = "I2C SDA, SPI, or a GPIO?";
+        if (!g_v.note[0])
+            g_v.note = "I2C SDA, SPI, or a GPIO?";
     }
     finish(tft);
 }
@@ -1518,15 +1913,19 @@ static void finishUart(Lcd& tft) {
 static bool changed(bool& activity) {
     Acq::pause();
     uint16_t lo = g_mLo, hi = g_mHi;
-    uint64_t sum=g_mSum;
-    uint32_t n=g_mN,edges=g_mEdges,high=g_mHigh,miss=g_monMiss;
+    uint64_t sum = g_mSum;
+    uint32_t n = g_mN, edges = g_mEdges, high = g_mHigh, miss = g_monMiss;
     clearMonitor();
     Acq::resume();
     activity = false;
-    if (!n) return false;
-    if (lo<=16 || hi>=4064) return !g_f.clipped;
-    if(g_f.periodic && Signal15::pwmChanged(g_f.freqHz,g_f.dutyPm,edges,n,high,Acq::sampleRate(),miss))return true;
-    if(g_f.clipped)return true;
+    if (!n)
+        return false;
+    if (lo <= 16 || hi >= 4064)
+        return !g_f.clipped;
+    if (g_f.periodic && Signal15::pwmChanged(g_f.freqHz, g_f.dutyPm, edges, n, high, Acq::sampleRate(), miss))
+        return true;
+    if (g_f.clipped)
+        return true;
     bool quiet = (int32_t)(hi - lo) < g_need;
     int32_t loMv = toMv(lo), hiMv = toMv(hi), meanMv = toMv((int32_t)(sum / n));
     // A serial result whose levels are all at mark (read from rest, bumps and
@@ -1539,173 +1938,218 @@ static bool changed(bool& activity) {
         // another (v0.19), every message of a line that talks now and then
         // started it all again, and the result was gone in a few tenths of a
         // second.
-        if (!quiet) { activity = edges>=6; return !g_found.uart; }
+        if (!quiet) {
+            activity = edges >= 6;
+            return !g_found.uart;
+        }
         int32_t d = meanMv - g_f.meanMv, a = g_f.meanMv < 0 ? -g_f.meanMv : g_f.meanMv;
         int32_t tol = a / 10 > 300 ? a / 10 : 300;
         return d > tol || d < -tol;
     }
     int32_t span = g_f.hiMv - g_f.loMv, tol = span / 4 > 300 ? span / 4 : 300;
-    if (loMv < g_f.loMv - tol || hiMv > g_f.hiMv + tol) return true;
+    if (loMv < g_f.loMv - tol || hiMv > g_f.hiMv + tol)
+        return true;
     bool restHigh = g_found.uart ? !g_found.inverted : g_f.restHigh;
     int32_t rest = restHigh ? g_f.hiMv : g_f.loMv, d = meanMv - rest;
-    if (quiet && (d > tol || d < -tol || g_f.periodic)) g_offRestMs += MON_MS;
-    else                                g_offRestMs = 0;
+    if (quiet && (d > tol || d < -tol || g_f.periodic))
+        g_offRestMs += MON_MS;
+    else
+        g_offRestMs = 0;
     return g_offRestMs >= OFFREST_MS;
 }
 
 static void step(Lcd& tft) {
     uint32_t now = millis(), dt = now - g_t0;
     switch (g_phase) {
-        case P_SETTLE:
-            if (dt >= SETTLE_MS) startPhase(g_after);
-            break;
-        case P_WIDE:
-            if (dt >= WIDE_MS && g_n) {
+    case P_SETTLE:
+        if (dt >= SETTLE_MS)
+            startPhase(g_after);
+        break;
+    case P_WIDE:
+        if (dt >= WIDE_MS && g_n) {
+            Acq::pause();
+            int32_t lo = toMv(g_lo), hi = toMv(g_hi);
+            Acq::resume();
+            int32_t a = lo < 0 ? -lo : lo, b = hi < 0 ? -hi : hi;
+            uint8_t r = pickRange(a > b ? a : b);
+            if (r != Frontend::range()) {
                 Acq::pause();
-                int32_t lo = toMv(g_lo), hi = toMv(g_hi);
+                Frontend::setRange(r);
                 Acq::resume();
-                int32_t a = lo < 0 ? -lo : lo, b = hi < 0 ? -hi : hi;
-                uint8_t r = pickRange(a > b ? a : b);
-                if (r != Frontend::range()) {
-                    Acq::pause();
-                    Frontend::setRange(r);
-                    Acq::resume();
-                    settleThen(P_LEVELS);
-                } else {
-                    startPhase(P_LEVELS);
-                }
+                settleThen(P_LEVELS);
+            } else {
+                startPhase(P_LEVELS);
             }
-            break;
-        case P_LEVELS:
-            if (dt >= LEVELS_MS && g_n) {
-                Acq::pause();
-                uint16_t lo = g_lo, hi = g_hi;
-                uint32_t mean = (uint32_t)(g_sum / g_n);
-                Acq::resume();
-                // A swing worth looking at: 0.6 V (a CAN or RS485 wire on its
-                // own swings about 1 V), and three steps of the 8 bits. The
-                // bumps of a volt on a quiet RS232 line pass this; with no
-                // detector taking them, classify() calls them steady.
-                int32_t need = (int32_t)Frontend::countsPerVolt() * 6 / 10;
-                if (need < 48) need = 48;
-                g_need = need;
-                // Hands-off, a quiet line is named at once and watched after
-                // (finish()); a burst then starts it again in full.
-                bool quick = Config::handsOff && !g_full && (int32_t)(hi - lo) < need;
-                if (dt < WATCH_MS && !quick) break; // watched in full, for a line that talks in bursts
-                g_f.range = Frontend::range();
-                g_f.loMv = toMv(lo); g_f.hiMv = toMv(hi); g_f.meanMv = toMv((int32_t)mean);
-                g_f.clipped = lo <= 16 || hi >= 4064;
-                if(g_f.clipped && g_f.range<RANGE_WIDE){
-                    Acq::pause();Frontend::setRange(g_f.range+1);Acq::discard();
-                    settleThen(P_LEVELS);break;
-                }
-                if(g_f.clipped){
-                    g_f.active=false;clearVerdict(g_v);strcpy(g_v.name,"\317\305\320\305\303\320\323\307\312\300");
-                    finish(tft);break;
-                }
-                uint16_t span = (uint16_t)(hi - lo);
-                g_thr  = (uint16_t)((lo + hi) / 2);
-                g_hyst = (uint16_t)(span / 6 > 48 ? span / 6 : 48);
-                g_f.active = span >= need;
-                if (quick) { classify(); finishSteady(tft); break; }
-                startPhase(P_EDGES);
-            }
-            break;
-        case P_EDGES:
-            if (dt >= EDGES_MS && g_n) {
-                Acq::pause();
-                uint32_t edges = g_edges, n = g_n, high = g_high, minRun = g_minRun;
-                Acq::resume();
-                if (g_f.active && edges < EDGES_ENOUGH && dt < WATCH_MS) break;
-                g_f.edges = edges;
-                g_f.edgesPerS = (uint32_t)((uint64_t)edges * MEASURE_HZ / n);
-                g_f.highPct = (uint8_t)((uint64_t)high * 100 / n);
-                g_f.restHigh = g_f.highPct > 50;
-                g_f.minRunNs = minRun == 0xFFFFFFFFu ? 0 : (uint32_t)((uint64_t)minRun * 1000000000u / MEASURE_HZ);
-                g_f.active = g_f.active && edges >= 4;
-                Acq::pause();
-                timing(g_f);
-                Acq::resume();
-                classify();
-                if (g_v.uart) startUart(tft);
-                else finishSteady(tft);
-            }
-            break;
-        case P_UART: {
-            Rs232::Format fm = Rs232::format();
-            if (g_idleWait && !g_traffic) {
-                Rs232::Stats ws = Rs232::stats();
-                if (ws.frames) {
-                    g_traffic = true;           // the timing of this try counts from here
-                    g_t0 = now;
-                    dt = 0;
-                    g_actN = ws.frames;
-                    g_actMs = g_stepMs = now;
-                } else if (now - g_waitT0 < IDLE_WAIT_MS) {
-                    g_t0 = now;                 // nothing yet: keep waiting
-                    break;
-                } else {                        // a minute and nothing: as it was
-                    g_idleWait = false;
-                    g_found = Found();
-                    classify();
-                    finish(tft);
-                    break;
-                }
-            }
-            if (fm.decided && !g_decided) {
-                g_decided = true;
-                g_b0 = fm.bytesAt;          // not the count now: a lone message may be read whole by then
-                g_tDecided = now;
-            }
-            // On a line waited on from rest the try's clock runs only while
-            // something comes: between two messages it stands, and learning goes
-            // on with the next one. A message now and then, 27 characters back to
-            // back, was over before the shape was settled (7N1, 7E1, 8E1 on the
-            // PC, test/host/gen_lone.py), and the try ran out in the silence
-            // after it. Silent IDLE_WAIT_MS after some traffic: judged on what came.
-            if (g_idleWait && g_traffic) {
-                Rs232::Stats as = Rs232::stats();
-                uint32_t act = as.frames;    // frames read while learning too (kept, not yet counted)
-                if (act != g_actN) { g_actN = act; g_actMs = now; }
-                if (now - g_actMs > QUIET_MS) {
-                    // settled, eight or more read since, and the message over: said now
-                    if (g_decided && as.bytes - g_b0 >= 8) { g_stepMs = now; finishUart(tft); break; }
-                    uint32_t d = now - g_stepMs;
-                    g_t0 += d;
-                    if (g_decided) g_tDecided += d;
-                    dt = now - g_t0;
-                    if (now - g_actMs > IDLE_WAIT_MS) { g_stepMs = now; finishUart(tft); break; }
-                }
-                g_stepMs = now;
-            }
-            uint32_t frames = g_decided ? Rs232::stats().bytes - g_b0 : 0;
-            if (g_v.lin) frames = g_linHeaders >= 20 ? UART_FRAMES : 0;    // LIN: twenty headers
-            // the try at 9600 is kept short: a line at another speed should not wait on it
-            uint32_t learnMs = g_at9600 ? 1500 : UART_LEARN_MS, moreMs = g_at9600 ? 1000 : UART_MORE_MS;
-            if ((g_decided && (frames >= UART_FRAMES || now - g_tDecided >= moreMs))
-                || (!g_decided && dt >= learnMs))
-                finishUart(tft);
-            break;
         }
-        case P_DONE:
-            if (!g_mon || g_teach || g_fixedResult) break;
-            if (now - g_monMs >= MON_MS) {
-                g_monMs = now;
-                bool activity;
-                bool different=changed(activity);
-                if (g_watch.level(different,activity)) { begin(tft, true); break; }
-                if (framesChanged()) { begin(tft, true); break; }
+        break;
+    case P_LEVELS:
+        if (dt >= LEVELS_MS && g_n) {
+            Acq::pause();
+            uint16_t lo = g_lo, hi = g_hi;
+            uint32_t mean = (uint32_t)(g_sum / g_n);
+            Acq::resume();
+            // A swing worth looking at: 0.6 V (a CAN or RS485 wire on its
+            // own swings about 1 V), and three steps of the 8 bits. The
+            // bumps of a volt on a quiet RS232 line pass this; with no
+            // detector taking them, classify() calls them steady.
+            int32_t need = (int32_t)Frontend::countsPerVolt() * 6 / 10;
+            if (need < 48)
+                need = 48;
+            g_need = need;
+            // Hands-off, a quiet line is named at once and watched after
+            // (finish()); a burst then starts it again in full.
+            bool quick = Config::handsOff && !g_full && (int32_t)(hi - lo) < need;
+            if (dt < WATCH_MS && !quick)
+                break; // watched in full, for a line that talks in bursts
+            g_f.range = Frontend::range();
+            g_f.loMv = toMv(lo);
+            g_f.hiMv = toMv(hi);
+            g_f.meanMv = toMv((int32_t)mean);
+            g_f.clipped = lo <= 16 || hi >= 4064;
+            if (g_f.clipped && g_f.range < RANGE_WIDE) {
+                Acq::pause();
+                Frontend::setRange(g_f.range + 1);
+                Acq::discard();
+                settleThen(P_LEVELS);
+                break;
             }
-            // details offered where AUTO has some: the explanations, and the tester's
-            // view of one character
-            if (!g_hint && now - g_drawMs >= HINT_MS && (teachKind() || (g_found.uart && g_found.baud))) {
-                g_hint = true;
-                footer(tft);
+            if (g_f.clipped) {
+                g_f.active = false;
+                clearVerdict(g_v);
+                strcpy(g_v.name, "\317\305\320\305\303\320\323\307\312\300");
+                finish(tft);
+                break;
             }
+            uint16_t span = (uint16_t)(hi - lo);
+            g_thr = (uint16_t)((lo + hi) / 2);
+            g_hyst = (uint16_t)(span / 6 > 48 ? span / 6 : 48);
+            g_f.active = span >= need;
+            if (quick) {
+                classify();
+                finishSteady(tft);
+                break;
+            }
+            startPhase(P_EDGES);
+        }
+        break;
+    case P_EDGES:
+        if (dt >= EDGES_MS && g_n) {
+            Acq::pause();
+            uint32_t edges = g_edges, n = g_n, high = g_high, minRun = g_minRun;
+            Acq::resume();
+            if (g_f.active && edges < EDGES_ENOUGH && dt < WATCH_MS)
+                break;
+            g_f.edges = edges;
+            g_f.edgesPerS = (uint32_t)((uint64_t)edges * MEASURE_HZ / n);
+            g_f.highPct = (uint8_t)((uint64_t)high * 100 / n);
+            g_f.restHigh = g_f.highPct > 50;
+            g_f.minRunNs =
+                minRun == 0xFFFFFFFFu ? 0 : (uint32_t)((uint64_t)minRun * 1000000000u / MEASURE_HZ);
+            g_f.active = g_f.active && edges >= 4;
+            Acq::pause();
+            timing(g_f);
+            Acq::resume();
+            classify();
+            if (g_v.uart)
+                startUart(tft);
+            else
+                finishSteady(tft);
+        }
+        break;
+    case P_UART: {
+        Rs232::Format fm = Rs232::format();
+        if (g_idleWait && !g_traffic) {
+            Rs232::Stats ws = Rs232::stats();
+            if (ws.frames) {
+                g_traffic = true; // the timing of this try counts from here
+                g_t0 = now;
+                dt = 0;
+                g_actN = ws.frames;
+                g_actMs = g_stepMs = now;
+            } else if (now - g_waitT0 < IDLE_WAIT_MS) {
+                g_t0 = now; // nothing yet: keep waiting
+                break;
+            } else { // a minute and nothing: as it was
+                g_idleWait = false;
+                g_found = Found();
+                classify();
+                finish(tft);
+                break;
+            }
+        }
+        if (fm.decided && !g_decided) {
+            g_decided = true;
+            g_b0 = fm.bytesAt; // not the count now: a lone message may be read whole by then
+            g_tDecided = now;
+        }
+        // On a line waited on from rest the try's clock runs only while
+        // something comes: between two messages it stands, and learning goes
+        // on with the next one. A message now and then, 27 characters back to
+        // back, was over before the shape was settled (7N1, 7E1, 8E1 on the
+        // PC, test/host/gen_lone.py), and the try ran out in the silence
+        // after it. Silent IDLE_WAIT_MS after some traffic: judged on what came.
+        if (g_idleWait && g_traffic) {
+            Rs232::Stats as = Rs232::stats();
+            uint32_t act = as.frames; // frames read while learning too (kept, not yet counted)
+            if (act != g_actN) {
+                g_actN = act;
+                g_actMs = now;
+            }
+            if (now - g_actMs > QUIET_MS) {
+                // settled, eight or more read since, and the message over: said now
+                if (g_decided && as.bytes - g_b0 >= 8) {
+                    g_stepMs = now;
+                    finishUart(tft);
+                    break;
+                }
+                uint32_t d = now - g_stepMs;
+                g_t0 += d;
+                if (g_decided)
+                    g_tDecided += d;
+                dt = now - g_t0;
+                if (now - g_actMs > IDLE_WAIT_MS) {
+                    g_stepMs = now;
+                    finishUart(tft);
+                    break;
+                }
+            }
+            g_stepMs = now;
+        }
+        uint32_t frames = g_decided ? Rs232::stats().bytes - g_b0 : 0;
+        if (g_v.lin)
+            frames = g_linHeaders >= 20 ? UART_FRAMES : 0; // LIN: twenty headers
+        // the try at 9600 is kept short: a line at another speed should not wait on it
+        uint32_t learnMs = g_at9600 ? 1500 : UART_LEARN_MS, moreMs = g_at9600 ? 1000 : UART_MORE_MS;
+        if ((g_decided && (frames >= UART_FRAMES || now - g_tDecided >= moreMs)) ||
+            (!g_decided && dt >= learnMs))
+            finishUart(tft);
+        break;
+    }
+    case P_DONE:
+        if (!g_mon || g_teach || g_fixedResult)
             break;
-        default:
-            break;
+        if (now - g_monMs >= MON_MS) {
+            g_monMs = now;
+            bool activity;
+            bool different = changed(activity);
+            if (g_watch.level(different, activity)) {
+                begin(tft, true);
+                break;
+            }
+            if (framesChanged()) {
+                begin(tft, true);
+                break;
+            }
+        }
+        // details offered where AUTO has some: the explanations, and the tester's
+        // view of one character
+        if (!g_hint && now - g_drawMs >= HINT_MS && (teachKind() || (g_found.uart && g_found.baud))) {
+            g_hint = true;
+            footer(tft);
+        }
+        break;
+    default:
+        break;
     }
 }
 
@@ -1719,32 +2163,42 @@ static void step(Lcd& tft) {
 // characters here is when the loop read them, and a frame read in two goes
 // with the screen drawn between them was thrown away (Modbus at 9600 8E1
 // found one time in three on the unit, every time on the PC, apre-210 v0.05).
-static uint8_t  g_mbBuf[64], g_mbN;
+static uint8_t g_mbBuf[64], g_mbN;
 static uint16_t g_mbCrc[64];
-static uint8_t  g_mb[64], g_mbLen;              // the last frame whose CRC held
+static uint8_t g_mb[64], g_mbLen; // the last frame whose CRC held
 
 // The frame to the page, when it changes or once a second.
 static void mbSend() {
     static uint16_t sentHash;
     static uint32_t sentMs;
     uint16_t h = g_mbLen;
-    for (uint8_t i = 0; i < g_mbLen; i++) h = (uint16_t)(h * 31 + g_mb[i]);
-    if (h == sentHash && millis() - sentMs < 1000) return;
-    sentHash = h; sentMs = millis();
+    for (uint8_t i = 0; i < g_mbLen; i++)
+        h = (uint16_t)(h * 31 + g_mb[i]);
+    if (h == sentHash && millis() - sentMs < 1000)
+        return;
+    sentHash = h;
+    sentMs = millis();
     char buf[200], hex[2 * 64 + 1];
     uint8_t n = g_mbLen > 64 ? 64 : g_mbLen;
-    for (uint8_t i = 0; i < n; i++) sprintf(hex + 2 * i, "%02x", g_mb[i]);
+    for (uint8_t i = 0; i < n; i++)
+        sprintf(hex + 2 * i, "%02x", g_mb[i]);
     hex[2 * n] = 0;
     Link::Json j(buf, sizeof(buf));
-    j.str("t", "frame").str("proto", "modbus").str("bytes", hex).num("addr", g_mb[0]).num("fn", g_mb[1] & 0x7F);
-    if (g_mb[1] & 0x80) j.num("exc", g_mb[2]);
+    j.str("t", "frame")
+        .str("proto", "modbus")
+        .str("bytes", hex)
+        .num("addr", g_mb[0])
+        .num("fn", g_mb[1] & 0x7F);
+    if (g_mb[1] & 0x80)
+        j.num("exc", g_mb[2]);
     j.flag("crcOk", true);
     Link::send(j.done());
 }
 
 static uint16_t crcStep(uint16_t c, uint8_t b) {
     c ^= b;
-    for (uint8_t k = 0; k < 8; k++) c = (c & 1) ? (uint16_t)((c >> 1) ^ 0xA001) : (uint16_t)(c >> 1);
+    for (uint8_t k = 0; k < 8; k++)
+        c = (c & 1) ? (uint16_t)((c >> 1) ^ 0xA001) : (uint16_t)(c >> 1);
     return c;
 }
 
@@ -1753,19 +2207,30 @@ static uint16_t crcStep(uint16_t c, uint8_t b) {
 // 1..4, a write of many of 9 + its byte count, an exception of 5.
 static bool mbFits(const uint8_t* m, uint8_t n) {
     uint8_t a = m[0], f = m[1];
-    if (a > 247) return false;
-    if (f & 0x80) return n == 5 && a;
-    if (!a && f != 5 && f != 6 && f != 15 && f != 16) return false;    // broadcast: writes only
+    if (a > 247)
+        return false;
+    if (f & 0x80)
+        return n == 5 && a;
+    if (!a && f != 5 && f != 6 && f != 15 && f != 16)
+        return false; // broadcast: writes only
     switch (f) {
-        case 1: case 2: case 3: case 4: return n == 8 || (n >= 6 && m[2] == n - 5);
-        case 5: case 6:                 return n == 8;
-        case 15: case 16:               return n == 8 || (n >= 10 && m[6] == n - 9);
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        return n == 8 || (n >= 6 && m[2] == n - 5);
+    case 5:
+    case 6:
+        return n == 8;
+    case 15:
+    case 16:
+        return n == 8 || (n >= 10 && m[6] == n - 9);
     }
     return false;
 }
 
 static void mbByte(uint8_t c) {
-    if (g_mbN == sizeof(g_mbBuf)) {                             // the oldest start goes
+    if (g_mbN == sizeof(g_mbBuf)) { // the oldest start goes
         memmove(g_mbBuf, g_mbBuf + 1, g_mbN - 1);
         memmove(g_mbCrc, g_mbCrc + 1, (g_mbN - 1) * sizeof(g_mbCrc[0]));
         g_mbN--;
@@ -1773,9 +2238,11 @@ static void mbByte(uint8_t c) {
     g_mbBuf[g_mbN] = c;
     g_mbCrc[g_mbN] = 0xFFFF;
     g_mbN++;
-    for (uint8_t i = 0; i < g_mbN; i++) g_mbCrc[i] = crcStep(g_mbCrc[i], c);
+    for (uint8_t i = 0; i < g_mbN; i++)
+        g_mbCrc[i] = crcStep(g_mbCrc[i], c);
     for (uint8_t i = 0; i + 4 <= g_mbN; i++) {
-        if (g_mbCrc[i] == 0 && mbFits(g_mbBuf + i, (uint8_t)(g_mbN - i))) {   // over the CRC itself the CRC is 0
+        if (g_mbCrc[i] == 0 &&
+            mbFits(g_mbBuf + i, (uint8_t)(g_mbN - i))) { // over the CRC itself the CRC is 0
             g_mbLen = (uint8_t)(g_mbN - i);
             memcpy(g_mb, g_mbBuf + i, g_mbLen);
             g_mbOk = true;
@@ -1788,7 +2255,11 @@ static void mbByte(uint8_t c) {
 
 static void mbIdle() {}
 
-static void mbReset() { g_mbN = 0; g_mbLen = 0; g_mbOk = false; }
+static void mbReset() {
+    g_mbN = 0;
+    g_mbLen = 0;
+    g_mbOk = false;
+}
 
 // --- the explanation ----------------------------------------------------------------
 // One packet of what was found, drawn big and taken apart. For PWM, CAN and
@@ -1799,14 +2270,19 @@ static void mbReset() { g_mbN = 0; g_mbLen = 0; g_mbOk = false; }
 enum { T_NONE, T_PWM, T_CAN, T_SCL, T_MODBUS, T_UART };
 static volatile bool g_capWant, g_capDone;
 static uint32_t g_capMs, g_teachRate, g_resultRate;
-static uint32_t g_spbQ8;                        // samples a bit (CAN) or a clock (SCL), x256
+static uint32_t g_spbQ8; // samples a bit (CAN) or a clock (SCL), x256
 
 static uint8_t teachKind() {
-    if (g_v.lin) return T_NONE;
-    if (g_found.uart) return g_mbOk ? T_MODBUS : Config::demo && g_found.baud ? T_UART : T_NONE;
-    if (g_v.name[0] == 'P' && g_v.name[1] == 'W') return T_PWM;
-    if (g_v.name[0] == 'C' && g_v.name[1] == 'A') return T_CAN;
-    if (g_v.name[0] == 'I' && g_v.name[4] == 'S') return T_SCL;
+    if (g_v.lin)
+        return T_NONE;
+    if (g_found.uart)
+        return g_mbOk ? T_MODBUS : Config::demo && g_found.baud ? T_UART : T_NONE;
+    if (g_v.name[0] == 'P' && g_v.name[1] == 'W')
+        return T_PWM;
+    if (g_v.name[0] == 'C' && g_v.name[1] == 'A')
+        return T_CAN;
+    if (g_v.name[0] == 'I' && g_v.name[4] == 'S')
+        return T_SCL;
     return T_NONE;
 }
 
@@ -1816,25 +2292,35 @@ static uint8_t teachKind() {
 // a message after a rest of twelve bits; for PWM any block. Called from
 // block() while one is wanted.
 T232_RAM static bool capFits(const uint16_t* s, uint16_t n) {
-    if (g_teach == T_PWM) return true;
+    if (g_teach == T_PWM)
+        return true;
     const uint16_t up = (uint16_t)(g_thr + g_hyst), down = (uint16_t)(g_thr - g_hyst);
     // the rest level: high for SCL, and for CAN as the line was found
     bool restHigh = g_teach == T_SCL ? true : g_teach == T_UART ? !g_found.inverted : g_f.restHigh;
-    uint32_t needRest = g_teach == T_CAN ? 11u * g_spbQ8 >> 8 : g_teach == T_UART ? 12u * g_spbQ8 >> 8 : 3u * g_spbQ8 >> 8;
+    uint32_t needRest = g_teach == T_CAN    ? 11u * g_spbQ8 >> 8
+                        : g_teach == T_UART ? 12u * g_spbQ8 >> 8
+                                            : 3u * g_spbQ8 >> 8;
     uint32_t rest = 0;
     for (uint16_t i = 0; i < n / 4; i++) {
         uint16_t v = s[i] & 0x0FFF;
         bool atRest = restHigh ? v > up : v < down;
-        bool away   = restHigh ? v < down : v > up;
-        if (atRest) rest++;
-        else if (away) { if (rest >= needRest) return true; rest = 0; }
+        bool away = restHigh ? v < down : v > up;
+        if (atRest)
+            rest++;
+        else if (away) {
+            if (rest >= needRest)
+                return true;
+            rest = 0;
+        }
     }
     return false;
 }
 
 T232_RAM static void capTake(const uint16_t* s, uint16_t n) {
-    if (!g_capWant || g_capDone || g_waveBusy || !capFits(s, n)) return;
-    if (n > Acq::BUF_LEN / 2) n = Acq::BUF_LEN / 2;
+    if (!g_capWant || g_capDone || g_waveBusy || !capFits(s, n))
+        return;
+    if (n > Acq::BUF_LEN / 2)
+        n = Acq::BUF_LEN / 2;
     memcpy(g_wave, s, n * sizeof(uint16_t));
     g_waveN = n;
     g_waveHz = Acq::sampleRate();
@@ -1843,16 +2329,18 @@ T232_RAM static void capTake(const uint16_t* s, uint16_t n) {
 
 // --- CAN: one frame out of the caught block --------------------------------------------
 struct CanFrame {
-    bool     ok;                // a whole frame was read
-    const char* why;            // ... or why not
-    uint16_t id; uint8_t rtr, ide, dlc; uint8_t data[8];
+    bool ok;         // a whole frame was read
+    const char* why; // ... or why not
+    uint16_t id;
+    uint8_t rtr, ide, dlc;
+    uint8_t data[8];
     uint16_t crcRx, crcCalc;
-    uint8_t  stuff;             // stuff bits taken out
-    bool     ack;
+    uint8_t stuff; // stuff bits taken out
+    bool ack;
     // the bits as on the wire, stuff bits included: level and field
-    uint8_t  nBits;
-    uint8_t  bit[140], field[140];
-    uint16_t sof;               // sample of the start of frame
+    uint8_t nBits;
+    uint8_t bit[140], field[140];
+    uint16_t sof; // sample of the start of frame
 };
 enum { F_SOF, F_ID, F_CTRL, F_DLC, F_DATA, F_CRC, F_DEL, F_ACK, F_EOF, F_STUFF };
 static CanFrame g_can;
@@ -1863,21 +2351,27 @@ static void canDecode() {
     c.why = "\315\305\322 \315\300\327\300\313\300 \312\300\304\320\300";
     const uint16_t up = (uint16_t)(g_thr + g_hyst), down = (uint16_t)(g_thr - g_hyst);
     const bool restHigh = g_f.restHigh;
-    const uint32_t spb = g_spbQ8;               // x256
+    const uint32_t spb = g_spbQ8; // x256
     // the runs of each level from the first start of frame after a rest
     uint16_t i = 0, n = g_waveN;
     uint32_t rest = 0;
     for (; i < n; i++) {
         uint16_t v = g_wave[i] & 0x0FFF;
         bool atRest = restHigh ? v > up : v < down, away = restHigh ? v < down : v > up;
-        if (atRest) rest++;
-        else if (away) { if (rest >= (11u * spb >> 8)) break; rest = 0; }
+        if (atRest)
+            rest++;
+        else if (away) {
+            if (rest >= (11u * spb >> 8))
+                break;
+            rest = 0;
+        }
     }
-    if (i >= n) return;
+    if (i >= n)
+        return;
     c.sof = i;
     // bits from the runs, each run a whole number of bits
     uint8_t raw[140], nRaw = 0;
-    bool dom = true;                            // the line is at dominant from the start of frame
+    bool dom = true; // the line is at dominant from the start of frame
     uint16_t start = i;
     for (uint16_t k = i + 1; k <= n && nRaw < sizeof(raw); k++) {
         bool flip = false;
@@ -1886,26 +2380,36 @@ static void canDecode() {
             bool atRest = restHigh ? v > up : v < down, away = restHigh ? v < down : v > up;
             flip = dom ? atRest : away;
         }
-        if (!flip && k < n) continue;
+        if (!flip && k < n)
+            continue;
         uint32_t len = k - start;
         uint32_t bits = (len * 256 + spb / 2) / spb;
-        if (bits == 0) bits = 1;
-        if (k == n && !dom && bits > 10) bits = 10;     // the rest after the frame, cut at the block's end
-        for (uint32_t b = 0; b < bits && nRaw < sizeof(raw); b++) raw[nRaw++] = dom ? 0 : 1;
-        if (!dom && bits >= 7 && nRaw > 40) break;      // end of frame: seven recessive
+        if (bits == 0)
+            bits = 1;
+        if (k == n && !dom && bits > 10)
+            bits = 10; // the rest after the frame, cut at the block's end
+        for (uint32_t b = 0; b < bits && nRaw < sizeof(raw); b++)
+            raw[nRaw++] = dom ? 0 : 1;
+        if (!dom && bits >= 7 && nRaw > 40)
+            break; // end of frame: seven recessive
         dom = !dom;
         start = k;
     }
     // take the stuff bits out, field by field, up to the end of the CRC
     uint8_t bits[120], nb = 0, same = 0, last = 2;
-    uint16_t need = 19;                         // SOF, ID, RTR, IDE, r0, DLC: until the DLC is known
+    uint16_t need = 19; // SOF, ID, RTR, IDE, r0, DLC: until the DLC is known
     uint8_t r = 0;
     for (; r < nRaw && nb < need; r++) {
-        if (same == 5) {                        // a stuff bit
-            if (raw[r] == last) { c.why = "\316\330\310\301\312\300 \301\310\322-\321\322\300\324\324\310\315\303\300"; return; }
-            c.bit[c.nBits] = raw[r]; c.field[c.nBits++] = F_STUFF;
+        if (same == 5) { // a stuff bit
+            if (raw[r] == last) {
+                c.why = "\316\330\310\301\312\300 \301\310\322-\321\322\300\324\324\310\315\303\300";
+                return;
+            }
+            c.bit[c.nBits] = raw[r];
+            c.field[c.nBits++] = F_STUFF;
             c.stuff++;
-            same = 1; last = raw[r];
+            same = 1;
+            last = raw[r];
             continue;
         }
         bits[nb++] = raw[r];
@@ -1914,33 +2418,50 @@ static void canDecode() {
         uint8_t f = nb == 1 ? F_SOF : nb <= 12 ? F_ID : nb <= 15 ? F_CTRL : nb <= 19 ? F_DLC : 0;
         if (nb == 19) {
             uint8_t dlc = (uint8_t)(bits[15] << 3 | bits[16] << 2 | bits[17] << 1 | bits[18]);
-            if (bits[13]) { c.why = "\320\300\321\330\310\320\305\315\315\333\311 \312\300\304\320 \315\305 \317\316\304\304\305\320\306\310\302\300\305\322\321\337"; return; }
-            uint8_t nd = bits[12] ? 0 : (dlc > 8 ? 8 : dlc);   // a remote frame has no data
+            if (bits[13]) {
+                c.why =
+                    "\320\300\321\330\310\320\305\315\315\333\311 \312\300\304\320 \315\305 \317\316\304\304\305\320\306\310\302\300\305\322\321\337";
+                return;
+            }
+            uint8_t nd = bits[12] ? 0 : (dlc > 8 ? 8 : dlc); // a remote frame has no data
             need = (uint16_t)(19 + 8 * nd + 15);
         }
-        if (nb > 19) f = nb <= need - 15 ? F_DATA : F_CRC;
-        c.bit[c.nBits] = raw[r]; c.field[c.nBits++] = f;
+        if (nb > 19)
+            f = nb <= need - 15 ? F_DATA : F_CRC;
+        c.bit[c.nBits] = raw[r];
+        c.field[c.nBits++] = f;
     }
-    if (nb < need) { c.why = "\312\300\304\320 \316\301\316\320\302\300\315 \302 \312\316\315\326\305 \301\313\316\312\300"; return; }
+    if (nb < need) {
+        c.why =
+            "\312\300\304\320 \316\301\316\320\302\300\315 \302 \312\316\315\326\305 \301\313\316\312\300";
+        return;
+    }
     // the rest, not stuffed: CRC delimiter, ACK, ACK delimiter, end of frame
-    static const uint8_t TAIL[10] = { F_DEL, F_ACK, F_DEL, F_EOF, F_EOF, F_EOF, F_EOF, F_EOF, F_EOF, F_EOF };
+    static const uint8_t TAIL[10] = {F_DEL, F_ACK, F_DEL, F_EOF, F_EOF, F_EOF, F_EOF, F_EOF, F_EOF, F_EOF};
     for (uint8_t t = 0; t < 10 && r < nRaw && c.nBits < sizeof(c.bit); t++, r++) {
-        c.bit[c.nBits] = raw[r]; c.field[c.nBits++] = TAIL[t];
-        if (t == 1) c.ack = raw[r] == 0;
+        c.bit[c.nBits] = raw[r];
+        c.field[c.nBits++] = TAIL[t];
+        if (t == 1)
+            c.ack = raw[r] == 0;
     }
     // the fields
-    for (uint8_t b = 1; b <= 11; b++) c.id = (uint16_t)(c.id << 1 | bits[b]);
-    c.rtr = bits[12]; c.ide = bits[13];
+    for (uint8_t b = 1; b <= 11; b++)
+        c.id = (uint16_t)(c.id << 1 | bits[b]);
+    c.rtr = bits[12];
+    c.ide = bits[13];
     c.dlc = (uint8_t)(bits[15] << 3 | bits[16] << 2 | bits[17] << 1 | bits[18]);
     uint8_t nd = (uint8_t)((need - 34) / 8);
     for (uint8_t d = 0; d < nd; d++)
-        for (uint8_t b = 0; b < 8; b++) c.data[d] = (uint8_t)(c.data[d] << 1 | bits[19 + d * 8 + b]);
-    for (uint16_t b = need - 15; b < need; b++) c.crcRx = (uint16_t)(c.crcRx << 1 | bits[b]);
+        for (uint8_t b = 0; b < 8; b++)
+            c.data[d] = (uint8_t)(c.data[d] << 1 | bits[19 + d * 8 + b]);
+    for (uint16_t b = need - 15; b < need; b++)
+        c.crcRx = (uint16_t)(c.crcRx << 1 | bits[b]);
     uint16_t crc = 0;
     for (uint16_t b = 0; b < need - 15; b++) {
         uint8_t nxt = bits[b] ^ ((crc >> 14) & 1);
         crc = (uint16_t)((crc << 1) & 0x7FFF);
-        if (nxt) crc ^= 0x4599;
+        if (nxt)
+            crc ^= 0x4599;
     }
     c.crcCalc = crc;
     c.ok = true;
@@ -1948,17 +2469,18 @@ static void canDecode() {
 }
 
 // --- the screens ----------------------------------------------------------------------
-#define TEACH_Y   26
-#define STRIP_Y   58
-#define STRIP_H   60
+#define TEACH_Y 26
+#define STRIP_Y 58
+#define STRIP_H 60
 
 static void teachBar(Lcd& tft, const char* what) {
     tft.fillScreen(TH.bg);
     bar(tft, "\320\300\307\301\316\320");
     tft.setTextSize(2);
     tft.setTextColor(TH.text, TH.bg);
-    tft.fillRoundRect(3,TEACH_Y-5,314,25,5,TH.bar);
-    tft.setTextColor(TH.barHi,TH.bar);tft.setCursor(8,TEACH_Y);
+    tft.fillRoundRect(3, TEACH_Y - 5, 314, 25, 5, TH.bar);
+    tft.setTextColor(TH.barHi, TH.bar);
+    tft.setCursor(8, TEACH_Y);
     tft.print(what);
     tft.drawFastHLine(0, FOOT_Y - 6, 320, TH.line);
     tft.setTextSize(1);
@@ -1979,16 +2501,33 @@ static void line(Lcd& tft, uint8_t row, uint16_t col, const char* label) {
 // strip, as lowest-to-highest columns; returns nothing, draws in `col`.
 static void strip(Lcd& tft, uint16_t a, uint16_t b, uint16_t col) {
     tft.fillRect(0, STRIP_Y, 320, STRIP_H, TH.bg);
-    if (b <= a + 1) return;
+    if (b <= a + 1)
+        return;
     uint16_t lo = 0x0FFF, hi = 0;
-    for (uint16_t i = a; i < b; i++) { uint16_t v = g_wave[i] & 0x0FFF; if (v < lo) lo = v; if (v > hi) hi = v; }
-    int32_t span = hi - lo; if (span < 64) span = 64;
+    for (uint16_t i = a; i < b; i++) {
+        uint16_t v = g_wave[i] & 0x0FFF;
+        if (v < lo)
+            lo = v;
+        if (v > hi)
+            hi = v;
+    }
+    int32_t span = hi - lo;
+    if (span < 64)
+        span = 64;
     const int16_t top = STRIP_Y + 14, h = STRIP_H - 18;
     for (int16_t x = 0; x < 318; x++) {
-        uint16_t s0 = (uint16_t)(a + (uint32_t)x * (b - a) / 318), s1 = (uint16_t)(a + (uint32_t)(x + 1) * (b - a) / 318);
-        if (s1 <= s0) s1 = (uint16_t)(s0 + 1);
+        uint16_t s0 = (uint16_t)(a + (uint32_t)x * (b - a) / 318),
+                 s1 = (uint16_t)(a + (uint32_t)(x + 1) * (b - a) / 318);
+        if (s1 <= s0)
+            s1 = (uint16_t)(s0 + 1);
         uint16_t l = 0x0FFF, m = 0;
-        for (uint16_t i = s0 > a ? s0 - 1 : s0; i < s1; i++) { uint16_t v = g_wave[i] & 0x0FFF; if (v < l) l = v; if (v > m) m = v; }   // joined to the column before
+        for (uint16_t i = s0 > a ? s0 - 1 : s0; i < s1; i++) {
+            uint16_t v = g_wave[i] & 0x0FFF;
+            if (v < l)
+                l = v;
+            if (v > m)
+                m = v;
+        } // joined to the column before
         int16_t y1 = (int16_t)(top + h - 1 - (int32_t)(m - lo) * (h - 1) / span);
         int16_t y2 = (int16_t)(top + h - 1 - (int32_t)(l - lo) * (h - 1) / span);
         tft.drawFastVLine((int16_t)(x + 1), y1, (int16_t)(y2 - y1 + 1), col);
@@ -1996,9 +2535,20 @@ static void strip(Lcd& tft, uint16_t a, uint16_t b, uint16_t col) {
 }
 
 static void printUs(Lcd& tft, uint32_t ns) {
-    if (ns >= 1000000) { tft.print(ns / 1000000); tft.print('.'); tft.print(ns / 100000 % 10); tft.print(" ms"); }
-    else if (ns >= 10000) { tft.print(ns / 1000); tft.print(" us"); }
-    else { tft.print(ns / 1000); tft.print('.'); tft.print(ns / 100 % 10); tft.print(" us"); }
+    if (ns >= 1000000) {
+        tft.print(ns / 1000000);
+        tft.print('.');
+        tft.print(ns / 100000 % 10);
+        tft.print(" ms");
+    } else if (ns >= 10000) {
+        tft.print(ns / 1000);
+        tft.print(" us");
+    } else {
+        tft.print(ns / 1000);
+        tft.print('.');
+        tft.print(ns / 100 % 10);
+        tft.print(" us");
+    }
 }
 
 static void drawPwm(Lcd& tft) {
@@ -2009,10 +2559,20 @@ static void drawPwm(Lcd& tft) {
     bool high = (g_wave[0] & 0x0FFF) > g_thr;
     for (uint16_t i = 1; i < n && ne < 6; i++) {
         uint16_t v = g_wave[i] & 0x0FFF;
-        if (!high && v > up)  { high = true;  e[ne++] = i; }
-        else if (high && v < down) { high = false; if (ne) e[ne++] = i; }
+        if (!high && v > up) {
+            high = true;
+            e[ne++] = i;
+        } else if (high && v < down) {
+            high = false;
+            if (ne)
+                e[ne++] = i;
+        }
     }
-    if (ne < 5) { line(tft, 0, TH.err, "\315\305\322 \304\302\323\325 \317\316\313\315\333\325 \317\305\320\310\316\304\316\302"); return; }
+    if (ne < 5) {
+        line(tft, 0, TH.err,
+             "\315\305\322 \304\302\323\325 \317\316\313\315\333\325 \317\305\320\310\316\304\316\302");
+        return;
+    }
     // e[0] rise, e[1] fall, e[2] rise, e[3] fall, e[4] rise
     uint16_t a = e[0] > 8 ? (uint16_t)(e[0] - 8) : 0, b = (uint16_t)(e[4] + 8 < n ? e[4] + 8 : n);
     strip(tft, a, b, TH.trace);
@@ -2023,14 +2583,26 @@ static void drawPwm(Lcd& tft) {
     // the marks: high time over the first high, the period under the first period
     tft.drawFastHLine(xOf(e[0]), STRIP_Y + 6, (int16_t)(xOf(e[1]) - xOf(e[0])), TH.ok);
     tft.drawFastHLine(xOf(e[0]), STRIP_Y + STRIP_H - 2, (int16_t)(xOf(e[2]) - xOf(e[0])), TH.mark);
-    line(tft, 0, TH.ok, "\310\314\317\323\313\334\321 ");      printUs(tft, tH);
-    line(tft, 1, TH.text2, "\317\300\323\307\300   ");   printUs(tft, tP - tH);
-    line(tft, 2, TH.mark, "\317\305\320\310\316\304  ");    printUs(tft, tP);
-    tft.print("   \327\300\321\322\316\322\300 "); tft.print(1000000000u / tP); tft.print(" Hz");
-    line(tft, 3, TH.text, "\304\316\313\337    ");    tft.print(tH * 100 / tP); tft.print('.'); tft.print(tH * 1000 / tP % 10);
+    line(tft, 0, TH.ok, "\310\314\317\323\313\334\321 ");
+    printUs(tft, tH);
+    line(tft, 1, TH.text2, "\317\300\323\307\300   ");
+    printUs(tft, tP - tH);
+    line(tft, 2, TH.mark, "\317\305\320\310\316\304  ");
+    printUs(tft, tP);
+    tft.print("   \327\300\321\322\316\322\300 ");
+    tft.print(1000000000u / tP);
+    tft.print(" Hz");
+    line(tft, 3, TH.text, "\304\316\313\337    ");
+    tft.print(tH * 100 / tP);
+    tft.print('.');
+    tft.print(tH * 1000 / tP % 10);
     tft.print(" %: \304\316\313\337 \302\333\321\316\312\316\303\316 \323\320\316\302\315\337");
-    line(tft, 5, TH.muted, "\317\320\310 \315\310\306\315\305\314 \323\320\316\302\315\305 0 \302 \321\320\305\304\315\305\305 \315\300\317\320\337\306\305\315\310\305");
-    line(tft, 6, TH.muted, "\320\300\302\315\316 \304\316\313\305 \310\314\317\323\313\334\321\300 \315\300 \302\305\320\325\315\310\311 \323\320\316\302\305\315\334.");
+    line(
+        tft, 5, TH.muted,
+        "\317\320\310 \315\310\306\315\305\314 \323\320\316\302\315\305 0 \302 \321\320\305\304\315\305\305 \315\300\317\320\337\306\305\315\310\305");
+    line(
+        tft, 6, TH.muted,
+        "\320\300\302\315\316 \304\316\313\305 \310\314\317\323\313\334\321\300 \315\300 \302\305\320\325\315\310\311 \323\320\316\302\305\315\334.");
 }
 
 static void drawScl(Lcd& tft) {
@@ -2042,12 +2614,21 @@ static void drawScl(Lcd& tft) {
     for (uint16_t i = 1; i < n && nf < 40; i++) {
         uint16_t v = g_wave[i] & 0x0FFF;
         if (high && v < down) {
-            if (nf && i - fall[nf - 1] > 3 * (g_spbQ8 >> 8)) break;   // the next burst
-            if (!nf) first = i;
-            fall[nf++] = i; high = false;
-        } else if (!high && v > up) high = true;
+            if (nf && i - fall[nf - 1] > 3 * (g_spbQ8 >> 8))
+                break; // the next burst
+            if (!nf)
+                first = i;
+            fall[nf++] = i;
+            high = false;
+        } else if (!high && v > up)
+            high = true;
     }
-    if (nf < 9) { line(tft, 0, TH.err, "\315\305\322 \317\300\312\305\322\300 \310\307 \304\305\302\337\322\310 \322\300\312\322\316\302"); return; }
+    if (nf < 9) {
+        line(
+            tft, 0, TH.err,
+            "\315\305\322 \317\300\312\305\322\300 \310\307 \304\305\302\337\322\310 \322\300\312\322\316\302");
+        return;
+    }
     uint16_t a = first > 20 ? (uint16_t)(first - 20) : 0;
     uint16_t b = (uint16_t)(fall[nf - 1] + (g_spbQ8 >> 8) * 2 < n ? fall[nf - 1] + (g_spbQ8 >> 8) * 2 : n);
     strip(tft, a, b, TH.trace);
@@ -2061,56 +2642,110 @@ static void drawScl(Lcd& tft) {
         tft.print(num);
     }
     uint32_t tc = (uint32_t)((uint64_t)g_spbQ8 * 1000000000u / 256u / g_waveHz);
-    line(tft, 0, TH.text, "\322\300\312\322   ");  printUs(tft, tc); tft.print("  ("); tft.print(1000000000u / tc / 1000); tft.print(" kHz)");
-    tft.print("   \322\300\312\322\316\302 "); tft.print(nf); tft.print(" = "); tft.print(nf / 9); tft.print(" \301\300\311\322");
-    line(tft, 1, TH.text2, "\301\300\311\322 \307\300\315\310\314\300\305\322 8 \322\300\312\322\316\302, \321\322\300\320\330\310\311 \301\310\322 \317\305\320\302\333\311.");
-    line(tft, 2, TH.ok,    "9-\311 \322\300\312\322 ACK. \317\320\310\305\314\315\310\312 \322\337\315\305\322 SDA \312 \315\323\313\336.");
-    line(tft, 3, TH.text2, "\304\300\315\315\333\305 SDA \314\305\315\337\336\322\321\337 \317\320\310 \315\310\307\312\316\314 SCL.");
-    line(tft, 4, TH.text2, "\317\320\310 \302\333\321\316\312\316\314 SCL \321\317\300\304 SDA \304\300\305\322 \321\322\300\320\322, \320\316\321\322 \321\322\316\317.");
-    line(tft, 5, TH.muted, "\304\313\337 \327\322\305\315\310\337 \301\310\322\316\302 \315\323\306\305\315 \302\322\316\320\316\311 \312\300\315\300\313 SDA.");
+    line(tft, 0, TH.text, "\322\300\312\322   ");
+    printUs(tft, tc);
+    tft.print("  (");
+    tft.print(1000000000u / tc / 1000);
+    tft.print(" kHz)");
+    tft.print("   \322\300\312\322\316\302 ");
+    tft.print(nf);
+    tft.print(" = ");
+    tft.print(nf / 9);
+    tft.print(" \301\300\311\322");
+    line(
+        tft, 1, TH.text2,
+        "\301\300\311\322 \307\300\315\310\314\300\305\322 8 \322\300\312\322\316\302, \321\322\300\320\330\310\311 \301\310\322 \317\305\320\302\333\311.");
+    line(
+        tft, 2, TH.ok,
+        "9-\311 \322\300\312\322 ACK. \317\320\310\305\314\315\310\312 \322\337\315\305\322 SDA \312 \315\323\313\336.");
+    line(
+        tft, 3, TH.text2,
+        "\304\300\315\315\333\305 SDA \314\305\315\337\336\322\321\337 \317\320\310 \315\310\307\312\316\314 SCL.");
+    line(
+        tft, 4, TH.text2,
+        "\317\320\310 \302\333\321\316\312\316\314 SCL \321\317\300\304 SDA \304\300\305\322 \321\322\300\320\322, \320\316\321\322 \321\322\316\317.");
+    line(
+        tft, 5, TH.muted,
+        "\304\313\337 \327\322\305\315\310\337 \301\310\322\316\302 \315\323\306\305\315 \302\322\316\320\316\311 \312\300\315\300\313 SDA.");
 }
 
 static void hexByte(Lcd& tft, uint8_t b) {
-    tft.print((char)"0123456789ABCDEF"[b >> 4]); tft.print((char)"0123456789ABCDEF"[b & 15]);
+    tft.print((char)"0123456789ABCDEF"[b >> 4]);
+    tft.print((char)"0123456789ABCDEF"[b & 15]);
 }
 
 static void drawCan(Lcd& tft) {
     canDecode();
     teachBar(tft, "CAN / \312\300\304\320");
     const CanFrame& c = g_can;
-    if (!c.ok) { line(tft, 0, TH.err, c.why); return; }
+    if (!c.ok) {
+        line(tft, 0, TH.err, c.why);
+        return;
+    }
     // the bits as on the wire, each a cell, dominant drawn high, coloured by field
-    const uint16_t COL[] = { TH.ok, TH.text, TH.text2, TH.mark, TH.trace, TH.ok2, TH.muted, TH.ok, TH.muted, TH.err };
+    const uint16_t COL[] = {TH.ok,  TH.text,  TH.text2, TH.mark,  TH.trace,
+                            TH.ok2, TH.muted, TH.ok,    TH.muted, TH.err};
     tft.fillRect(0, STRIP_Y, 320, STRIP_H, TH.bg);
     uint8_t nb = c.nBits;
-    int16_t w = (int16_t)(316 / nb); if (w < 2) w = 2;
+    int16_t w = (int16_t)(316 / nb);
+    if (w < 2)
+        w = 2;
     int16_t x0 = (int16_t)((320 - w * nb) / 2);
     const int16_t yHi = STRIP_Y + 12, yLo = STRIP_Y + 40;
     for (uint8_t k = 0; k < nb; k++) {
         uint16_t col = COL[c.field[k]];
-        int16_t x = (int16_t)(x0 + k * w), y = c.bit[k] ? yLo : yHi;     // dominant (0) up
+        int16_t x = (int16_t)(x0 + k * w), y = c.bit[k] ? yLo : yHi; // dominant (0) up
         tft.drawFastHLine(x, y, w, col);
-        if (k && c.bit[k] != c.bit[k - 1]) tft.drawFastVLine(x, yHi, yLo - yHi + 1, col);
-        if (c.field[k] == F_STUFF) tft.fillRect(x, STRIP_Y + 46, w, 4, TH.err);
+        if (k && c.bit[k] != c.bit[k - 1])
+            tft.drawFastVLine(x, yHi, yLo - yHi + 1, col);
+        if (c.field[k] == F_STUFF)
+            tft.fillRect(x, STRIP_Y + 46, w, 4, TH.err);
     }
     tft.setTextSize(1);
     tft.setTextColor(TH.muted, TH.bg);
-    tft.setCursor(2, STRIP_Y + 1); tft.print("\304\316\314\310\315\300\315\322. (0)");
-    tft.setCursor(2, STRIP_Y + 50); tft.print("\320\305\326\305\321\321\310\302. (1)");
-    tft.setTextColor(TH.err, TH.bg); tft.setCursor(230, STRIP_Y + 50); tft.print("\302\321\322\300\302\312\310");
+    tft.setCursor(2, STRIP_Y + 1);
+    tft.print("\304\316\314\310\315\300\315\322. (0)");
+    tft.setCursor(2, STRIP_Y + 50);
+    tft.print("\320\305\326\305\321\321\310\302. (1)");
+    tft.setTextColor(TH.err, TH.bg);
+    tft.setCursor(230, STRIP_Y + 50);
+    tft.print("\302\321\322\300\302\312\310");
 
     char t[48];
-    line(tft, 0, TH.ok, "SOF   ");      tft.print("\315\300\327\300\313\316 \312\300\304\320\300, \304\316\314\310\315\300\315\322\315\333\311 \301\310\322");
-    line(tft, 1, TH.text, "ID    ");    snprintf(t, sizeof(t), "0x%03X (%u)  \317\320\310\316\320\310\322\305\322 \323 \314\305\315\334\330\305\303\316 ID", c.id, c.id); tft.print(t);
-    line(tft, 2, TH.text2, "RTR IDE r0 "); tft.print(c.rtr); tft.print(' '); tft.print(c.ide); tft.print("  \312\300\304\320 \304\300\315\315\333\325, \321\322\300\315\304. ID");
-    line(tft, 3, TH.mark, "DLC   ");    tft.print(c.dlc); tft.print(" \301\300\311\322 \304\300\315\315\333\325");
+    line(tft, 0, TH.ok, "SOF   ");
+    tft.print(
+        "\315\300\327\300\313\316 \312\300\304\320\300, \304\316\314\310\315\300\315\322\315\333\311 \301\310\322");
+    line(tft, 1, TH.text, "ID    ");
+    snprintf(t, sizeof(t),
+             "0x%03X (%u)  \317\320\310\316\320\310\322\305\322 \323 \314\305\315\334\330\305\303\316 ID",
+             c.id, c.id);
+    tft.print(t);
+    line(tft, 2, TH.text2, "RTR IDE r0 ");
+    tft.print(c.rtr);
+    tft.print(' ');
+    tft.print(c.ide);
+    tft.print("  \312\300\304\320 \304\300\315\315\333\325, \321\322\300\315\304. ID");
+    line(tft, 3, TH.mark, "DLC   ");
+    tft.print(c.dlc);
+    tft.print(" \301\300\311\322 \304\300\315\315\333\325");
     line(tft, 4, TH.trace, "DATA  ");
-    for (uint8_t d = 0; d < c.dlc && d < 8; d++) { hexByte(tft, c.data[d]); tft.print(' '); }
-    line(tft, 5, TH.ok2, "CRC   ");     snprintf(t, sizeof(t), "0x%04X  ", c.crcRx); tft.print(t);
+    for (uint8_t d = 0; d < c.dlc && d < 8; d++) {
+        hexByte(tft, c.data[d]);
+        tft.print(' ');
+    }
+    line(tft, 5, TH.ok2, "CRC   ");
+    snprintf(t, sizeof(t), "0x%04X  ", c.crcRx);
+    tft.print(t);
     tft.setTextColor(c.crcRx == c.crcCalc ? TH.ok : TH.err, TH.bg);
-    tft.print(c.crcRx == c.crcCalc ? "\321\316\302\317\300\313\316 (CRC-15)" : "\315\305 \321\316\302\317\300\313\316");
-    line(tft, 6, TH.ok, "ACK   ");      tft.print(c.ack ? "\317\316\304\322\302\305\320\306\304\305\315\316" : "\315\305\322 \317\316\304\322\302\305\320\306\304\305\315\310\337");
-    line(tft, 7, TH.err, "\302\321\322.  ");     tft.print(c.stuff); tft.print(" \302\321\322\300\302\316\312 \317\316\321\313\305 5 \316\304\310\315\300\312\316\302\333\325 \301\310\322");
+    tft.print(c.crcRx == c.crcCalc ? "\321\316\302\317\300\313\316 (CRC-15)"
+                                   : "\315\305 \321\316\302\317\300\313\316");
+    line(tft, 6, TH.ok, "ACK   ");
+    tft.print(c.ack ? "\317\316\304\322\302\305\320\306\304\305\315\316"
+                    : "\315\305\322 \317\316\304\322\302\305\320\306\304\305\315\310\337");
+    line(tft, 7, TH.err, "\302\321\322.  ");
+    tft.print(c.stuff);
+    tft.print(
+        " \302\321\322\300\302\316\312 \317\316\321\313\305 5 \316\304\310\315\300\312\316\302\333\325 \301\310\322");
 }
 
 static void drawModbus(Lcd& tft) {
@@ -2125,34 +2760,63 @@ static void drawModbus(Lcd& tft) {
     for (uint8_t i = 0; i < n && i < 16; i++) {
         uint16_t col = i == 0 ? TH.ok : i == 1 ? TH.mark : i >= n - 2 ? TH.ok2 : TH.trace;
         tft.setTextColor(col, TH.bg);
-        if (i == 8) tft.setCursor(8, STRIP_Y + 32);
-        hexByte(tft, m[i]); tft.print(' ');
+        if (i == 8)
+            tft.setCursor(8, STRIP_Y + 32);
+        hexByte(tft, m[i]);
+        tft.print(' ');
     }
-    static const char* const FN[] = { "?", "\327\322\305\315\310\305 \312\300\322\323\330\305\312", "\327\322\305\315\310\305 \304\310\321\312\320\305\322\315\333\325 \302\325\316\304\316\302", "\327\322\305\315\310\305 \320\305\303\310\321\322\320\316\302 \325\320\300\315\305\315\310\337",
-                                      "\327\322\305\315\310\305 \302\325\316\304\315\333\325 \320\305\303\310\321\322\320\316\302", "\307\300\317\310\321\334 \312\300\322\323\330\312\310", "\307\300\317\310\321\334 \320\305\303\310\321\322\320\300" };
+    static const char* const FN[] = {
+        "?",
+        "\327\322\305\315\310\305 \312\300\322\323\330\305\312",
+        "\327\322\305\315\310\305 \304\310\321\312\320\305\322\315\333\325 \302\325\316\304\316\302",
+        "\327\322\305\315\310\305 \320\305\303\310\321\322\320\316\302 \325\320\300\315\305\315\310\337",
+        "\327\322\305\315\310\305 \302\325\316\304\315\333\325 \320\305\303\310\321\322\320\316\302",
+        "\307\300\317\310\321\334 \312\300\322\323\330\312\310",
+        "\307\300\317\310\321\334 \320\305\303\310\321\322\320\300"};
     uint8_t f = m[1] & 0x7F;
-    line(tft, 0, TH.ok, "\300\304\320\305\321    "); tft.print(m[0]); tft.print(m[0] ? "  \323\321\322\320\316\311\321\322\302\316" : "  \302\321\305\314 \323\321\322\320\316\311\321\322\302\300\314");
-    line(tft, 1, TH.mark, "\324\323\315\312\326\310\337  "); hexByte(tft, m[1]); tft.print("  ");
-    if (m[1] & 0x80) tft.print("\316\322\302\305\322 \321 \316\330\310\301\312\316\311");
-    else if (f <= 6) tft.print(FN[f]);
-    else if (f == 15) tft.print("\307\300\317\310\321\334 \303\320\323\317\317\333 \312\300\322\323\330\305\312");
-    else if (f == 16) tft.print("\307\300\317\310\321\334 \303\320\323\317\317\333 \320\305\303\310\321\322\320\316\302");
+    line(tft, 0, TH.ok, "\300\304\320\305\321    ");
+    tft.print(m[0]);
+    tft.print(m[0] ? "  \323\321\322\320\316\311\321\322\302\316"
+                   : "  \302\321\305\314 \323\321\322\320\316\311\321\322\302\300\314");
+    line(tft, 1, TH.mark, "\324\323\315\312\326\310\337  ");
+    hexByte(tft, m[1]);
+    tft.print("  ");
+    if (m[1] & 0x80)
+        tft.print("\316\322\302\305\322 \321 \316\330\310\301\312\316\311");
+    else if (f <= 6)
+        tft.print(FN[f]);
+    else if (f == 15)
+        tft.print("\307\300\317\310\321\334 \303\320\323\317\317\333 \312\300\322\323\330\305\312");
+    else if (f == 16)
+        tft.print("\307\300\317\310\321\334 \303\320\323\317\317\333 \320\305\303\310\321\322\320\316\302");
     line(tft, 2, TH.trace, "\304\300\315\315\333\305   ");
     if (req) {
         uint16_t a = (uint16_t)(m[2] << 8 | m[3]), v = (uint16_t)(m[4] << 8 | m[5]);
-        tft.print(f <= 4 ? "\316\322 " : "\317\316 "); tft.print(a);
-        tft.print(f <= 4 ? ", \327\310\321\313\316 " : ", \307\315\300\327. "); tft.print(v);
+        tft.print(f <= 4 ? "\316\322 " : "\317\316 ");
+        tft.print(a);
+        tft.print(f <= 4 ? ", \327\310\321\313\316 " : ", \307\315\300\327. ");
+        tft.print(v);
         tft.print("  (\307\300\317\320\316\321)");
     } else if (n >= 5 && f <= 4 && m[2] == n - 5) {
-        tft.print(m[2]); tft.print(" \301\300\311\322 \304\300\315\315\333\325 (\316\322\302\305\322)");
+        tft.print(m[2]);
+        tft.print(" \301\300\311\322 \304\300\315\315\333\325 (\316\322\302\305\322)");
     } else {
-        tft.print(n - 4); tft.print(" \301\300\311\322");
+        tft.print(n - 4);
+        tft.print(" \301\300\311\322");
     }
     char t[40];
-    line(tft, 3, TH.ok2, "CRC-16   "); snprintf(t, sizeof(t), "%02X %02X  ", m[n - 2], m[n - 1]); tft.print(t);
-    tft.setTextColor(TH.ok, TH.bg); tft.print("\321\316\302\317\300\313\316, \314\313\300\304\330\310\311 \301\300\311\322 \317\305\320\302\333\314");
-    line(tft, 5, TH.muted, "\303\320\300\315\310\326\300 \312\300\304\320\300 - \317\300\323\307\300 \315\305 \314\305\315\305\305 3,5 \321\310\314\302\316\313\300.");
-    line(tft, 6, TH.muted, "\302\305\304\323\331\310\311 \307\300\317\320\300\330\310\302\300\305\322, \302\305\304\316\314\333\311 \316\322\302\305\327\300\305\322.");
+    line(tft, 3, TH.ok2, "CRC-16   ");
+    snprintf(t, sizeof(t), "%02X %02X  ", m[n - 2], m[n - 1]);
+    tft.print(t);
+    tft.setTextColor(TH.ok, TH.bg);
+    tft.print(
+        "\321\316\302\317\300\313\316, \314\313\300\304\330\310\311 \301\300\311\322 \317\305\320\302\333\314");
+    line(
+        tft, 5, TH.muted,
+        "\303\320\300\315\310\326\300 \312\300\304\320\300 - \317\300\323\307\300 \315\305 \314\305\315\305\305 3,5 \321\310\314\302\316\313\300.");
+    line(
+        tft, 6, TH.muted,
+        "\302\305\304\323\331\310\311 \307\300\317\320\300\330\310\302\300\305\322, \302\305\304\316\314\333\311 \316\322\302\305\327\300\305\322.");
 }
 
 // The tester's view of one character, on the caught message; its own key
@@ -2167,18 +2831,30 @@ static void drawUart(Lcd& tft) {
     tft.setTextColor(TH.muted, TH.bg);
     tft.setCursor(8, FOOT_Y);
     tft.print("AUTO \315\300\307\300\304 RUN \321\315\316\302\300  ");
-    tft.print((char)0x11); tft.print((char)0x10);
+    tft.print((char)0x11);
+    tft.print((char)0x10);
     tft.print(" \321\310\314\302\316\313  \304\316\313\303\316 OK \314\305\315\336");
 }
 
 static void drawTeach(Lcd& tft) {
     g_waveBusy = true;
     switch (g_teach) {
-        case T_PWM:    drawPwm(tft); break;
-        case T_CAN:    drawCan(tft); break;
-        case T_SCL:    drawScl(tft); break;
-        case T_MODBUS: drawModbus(tft); break;
-        case T_UART:   Teach::select(0); drawUart(tft); break;
+    case T_PWM:
+        drawPwm(tft);
+        break;
+    case T_CAN:
+        drawCan(tft);
+        break;
+    case T_SCL:
+        drawScl(tft);
+        break;
+    case T_MODBUS:
+        drawModbus(tft);
+        break;
+    case T_UART:
+        Teach::select(0);
+        drawUart(tft);
+        break;
     }
     g_waveBusy = false;
 }
@@ -2186,19 +2862,25 @@ static void drawTeach(Lcd& tft) {
 // Into the explanation: a rate for the catch, and the catch asked for.
 static void teachStart(Lcd& tft) {
     g_resultRate = Acq::sampleRate();
-    if (g_teach == T_MODBUS) { drawTeach(tft); return; }
-    uint32_t rate = g_teach == T_UART ? g_resultRate : MEASURE_HZ;    // a serial line: the rate it was read at
+    if (g_teach == T_MODBUS) {
+        drawTeach(tft);
+        return;
+    }
+    uint32_t rate = g_teach == T_UART ? g_resultRate : MEASURE_HZ; // a serial line: the rate it was read at
     if (g_teach == T_PWM && g_f.freqHz) {
-        rate = g_f.freqHz * 400;                // two and a half periods in a block
-        if (rate > MEASURE_HZ) rate = MEASURE_HZ;
-        if (rate < 1000) rate = 1000;
+        rate = g_f.freqHz * 400; // two and a half periods in a block
+        if (rate > MEASURE_HZ)
+            rate = MEASURE_HZ;
+        if (rate < 1000)
+            rate = 1000;
     }
     if (g_teach == T_CAN) {
         uint32_t br = g_f.minRunNs ? 1000000000u / g_f.minRunNs : 250000;
-        static const uint32_t STD[] = { 125000, 250000, 500000, 1000000 };
+        static const uint32_t STD[] = {125000, 250000, 500000, 1000000};
         uint32_t std = snapTo(br, STD, 4);
-        if (std) br = std;
-        rate = br * 8 > MEASURE_HZ ? MEASURE_HZ : br * 8;   // eight samples a bit, as far as 2 MS/s goes
+        if (std)
+            br = std;
+        rate = br * 8 > MEASURE_HZ ? MEASURE_HZ : br * 8; // eight samples a bit, as far as 2 MS/s goes
     }
     Acq::pause();
     g_phase = P_SETTLE;
@@ -2207,9 +2889,10 @@ static void teachStart(Lcd& tft) {
     g_teachRate = Acq::sampleRate();
     if (g_teach == T_CAN) {
         uint32_t br = g_f.minRunNs ? 1000000000u / g_f.minRunNs : 250000;
-        static const uint32_t STD[] = { 125000, 250000, 500000, 1000000 };
+        static const uint32_t STD[] = {125000, 250000, 500000, 1000000};
         uint32_t std = snapTo(br, STD, 4);
-        if (std) br = std;
+        if (std)
+            br = std;
         g_spbQ8 = (uint32_t)((uint64_t)g_teachRate * 256 / br);
     } else if (g_teach == T_UART) {
         g_spbQ8 = (uint32_t)((uint64_t)g_teachRate * 256 / g_found.baud);
@@ -2230,11 +2913,13 @@ static void teachLeave(Lcd& tft) {
     Acq::setSampleRate(g_resultRate);
     Acq::discard();
     g_phase = P_DONE;
-    g_waveN = 0; g_waveSpan = 0;
+    g_waveN = 0;
+    g_waveSpan = 0;
     Acq::resume();
     g_teach = T_NONE;
     drawResult(tft);
-    if(g_fixedResult)bar(tft,"\324\310\312\321\300\326\310\337");
+    if (g_fixedResult)
+        bar(tft, "\324\310\312\321\300\326\310\337");
 }
 
 // What the decoder read, as text: what does not print is a dot.
@@ -2242,22 +2927,39 @@ static void takeRx(Lcd& tft) {
     int c;
     bool any = false;
     while ((c = Rs232::read()) >= 0) {
-        if (g_v.lin) { linByte(c); any = true; continue; }        // its frames, not text
-        if (c > 0xFF) continue;
-        if (g_rxN == sizeof(g_rx) - 1) { memmove(g_rx, g_rx + 1, g_rxN - 1); g_rxN--; }
+        if (g_v.lin) {
+            linByte(c);
+            any = true;
+            continue;
+        } // its frames, not text
+        if (c > 0xFF)
+            continue;
+        if (g_rxN == sizeof(g_rx) - 1) {
+            memmove(g_rx, g_rx + 1, g_rxN - 1);
+            g_rxN--;
+        }
         g_rx[g_rxN++] = (char)((c >= 32 && c < 127) ? c : '.');
-        if (g_txtN == sizeof(g_txt)) { memmove(g_txt, g_txt + 1, sizeof(g_txt) - 1); g_txtN--; }
+        if (g_txtN == sizeof(g_txt)) {
+            memmove(g_txt, g_txt + 1, sizeof(g_txt) - 1);
+            g_txtN--;
+        }
         g_txt[g_txtN++] = (char)c;
         g_txtNew = true;
         linesAdd((char)c);
         mbByte((uint8_t)c);
-        if (g_phase == P_DONE) Link::rx((uint8_t)c, "insp");      // once the result is up: before, the frame may be guessed wrong
+        if (g_phase == P_DONE)
+            Link::rx((uint8_t)c, "insp"); // once the result is up: before, the frame may be guessed wrong
         any = true;
     }
-    if (any) g_rxMs = millis() | 1;
-    if (!g_v.lin) g_rx[g_rxN] = 0;
+    if (any)
+        g_rxMs = millis() | 1;
+    if (!g_v.lin)
+        g_rx[g_rxN] = 0;
     mbIdle();
-    if (any && g_phase == P_DONE && !g_teach && millis() - g_drawMs >= 300) { drawRx(tft); g_drawMs = millis(); }
+    if (any && g_phase == P_DONE && !g_teach && millis() - g_drawMs >= 300) {
+        drawRx(tft);
+        g_drawMs = millis();
+    }
     static uint32_t charsMs;
     if (g_txtNew && g_phase == P_DONE && !g_teach && showChars() && millis() - charsMs >= 200) {
         charsMs = millis();
@@ -2270,26 +2972,40 @@ static void takeRx(Lcd& tft) {
 }
 
 void again(Lcd& tft) {
-    if (!g_teach) begin(tft);
+    if (!g_teach)
+        begin(tft);
 }
 
-static void voltageBar(Lcd& t){
-    if(!g_meterBar||g_teach||Config::demo||millis()-g_meterTime<250)return;
-    g_meterTime=millis();
-    const Meter::Value& v=Meter::value();
+static void voltageBar(Lcd& t) {
+    if (!g_meterBar || g_teach || Config::demo || millis() - g_meterTime < 250)
+        return;
+    g_meterTime = millis();
+    const Meter::Value& v = Meter::value();
     char text[20];
-    if(Meter::position()!=Meter::POS_V)strcpy(text,"\320\323\327\312\300 \302 V");
-    else if(!v.seq||millis()-v.ms>1500||!v.num||v.ol||v.ac!=Meter::DC ||
-            (strcmp(v.unit,"mV") && strcmp(v.unit,"V")))strcpy(text,"V DC  --");
-    else{
-        int32_t mv=v.n;
-        int power=3+v.exp-v.dp;
-        while(power>0){mv*=10;power--;}
-        while(power<0){mv/=10;power++;}
-        snprintf(text,sizeof text,"V %s%ld.%03ld \302",mv<0?"-":"",long(abs(mv)/1000),long(abs(mv)%1000));
+    if (Meter::position() != Meter::POS_V)
+        strcpy(text, "\320\323\327\312\300 \302 V");
+    else if (!v.seq || millis() - v.ms > 1500 || !v.num || v.ol || v.ac != Meter::DC ||
+             (strcmp(v.unit, "mV") && strcmp(v.unit, "V")))
+        strcpy(text, "V DC  --");
+    else {
+        int32_t mv = v.n;
+        int power = 3 + v.exp - v.dp;
+        while (power > 0) {
+            mv *= 10;
+            power--;
+        }
+        while (power < 0) {
+            mv /= 10;
+            power++;
+        }
+        snprintf(text, sizeof text, "V %s%ld.%03ld \302", mv < 0 ? "-" : "", long(abs(mv) / 1000),
+                 long(abs(mv) % 1000));
     }
-    t.fillRect(200,0,120,Theme::BAR_H,TH.bar);
-    t.setTextSize(1);t.setTextColor(TH.barHi,TH.bar);t.setCursor(203,Theme::BAR_TEXT_Y);t.print(text);
+    t.fillRect(200, 0, 120, Theme::BAR_H, TH.bar);
+    t.setTextSize(1);
+    t.setTextColor(TH.barHi, TH.bar);
+    t.setCursor(203, Theme::BAR_TEXT_Y);
+    t.print(text);
 }
 
 uint8_t poll(Lcd& tft) {
@@ -2298,66 +3014,107 @@ uint8_t poll(Lcd& tft) {
         uint16_t n;
         bool over;
         const uint16_t* s;
-        while ((millis() - t) < 20 && (s = g_src(n, over)) != nullptr) block(s, n, over);
+        while ((millis() - t) < 20 && (s = g_src(n, over)) != nullptr)
+            block(s, n, over);
     }
     step(tft);
-    if(Keys::hit(62)&&!g_teach){
-        g_smart=!g_smart;
-        if(g_phase==P_DONE)drawResult(tft);
+    if (Keys::hit(62) && !g_teach) {
+        g_smart = !g_smart;
+        if (g_phase == P_DONE)
+            drawResult(tft);
     }
-    if(Keys::hit(61) && g_phase==P_DONE && !g_teach){
-        if(g_fixedResult){g_shown=false;begin(tft,true);}
-        else{g_fixedResult=true;bar(tft,"\324\310\312\321\300\326\310\337");}
+    if (Keys::hit(61) && g_phase == P_DONE && !g_teach) {
+        if (g_fixedResult) {
+            g_shown = false;
+            begin(tft, true);
+        } else {
+            g_fixedResult = true;
+            bar(tft, "\324\310\312\321\300\326\310\337");
+        }
     }
     voltageBar(tft);
-    if (g_phase == P_UART || g_phase == P_DONE) takeRx(tft);
-    if (!g_teach) tick(tft);
+    if (g_phase == P_UART || g_phase == P_DONE)
+        takeRx(tft);
+    if (!g_teach)
+        tick(tft);
     static uint32_t waveMs;
-    if (watching() && !g_teach && g_waveNew && millis() - waveMs >= 500) { drawWave(tft); waveMs = millis(); }
+    if (watching() && !g_teach && g_waveNew && millis() - waveMs >= 500) {
+        drawWave(tft);
+        waveMs = millis();
+    }
 
     // the explanation: drawn once caught, or said that nothing came
     static bool drawn;
     if (g_phase == P_TEACH && !drawn) {
-        if (g_capDone) { drawTeach(tft); drawn = true; }
-        else if (millis() - g_capMs > 3000) {
+        if (g_capDone) {
+            drawTeach(tft);
+            drawn = true;
+        } else if (millis() - g_capMs > 3000) {
             teachBar(tft, "\315\305\322 \312\300\304\320\300 \307\300 3 \321");
             drawn = true;
         }
     }
     if (Keys::hit(Keys::AUTO)) {
-        if (g_teach) teachLeave(tft);
+        if (g_teach)
+            teachLeave(tft);
         else if (g_phase == P_DONE) {
             uint8_t k = teachKind();
-            if (k == T_NONE && g_found.uart && g_found.baud && !Config::demo) return TESTER_TEACH;    // RS232, TTL: the tester's view of one character
-            if (k != T_NONE) { g_teach = k; drawn = false; teachStart(tft); }
+            if (k == T_NONE && g_found.uart && g_found.baud && !Config::demo)
+                return TESTER_TEACH; // RS232, TTL: the tester's view of one character
+            if (k != T_NONE) {
+                g_teach = k;
+                drawn = false;
+                teachStart(tft);
+            }
         }
     }
     if (Keys::hit(Keys::RUN)) {
-        if (g_teach == T_MODBUS) drawTeach(tft);            // the latest frame
-        else if (g_teach) { g_capDone = false; g_capMs = millis(); drawn = false; teachBar(tft, "\307\300\325\302\300\322..."); }
-        else { linesClear(); begin(tft); }
+        if (g_teach == T_MODBUS)
+            drawTeach(tft); // the latest frame
+        else if (g_teach) {
+            g_capDone = false;
+            g_capMs = millis();
+            drawn = false;
+            teachBar(tft, "\307\300\325\302\300\322...");
+        } else {
+            linesClear();
+            begin(tft);
+        }
     }
-    int8_t d = (Config::demo || g_teach==T_UART) ? (Keys::hit(Keys::RIGHT) ? 1 : Keys::hit(Keys::LEFT) ? -1 : 0) : 0;
-    if (d && g_teach == T_UART) {                       // another character of the message
-        if (g_capDone && drawn && Teach::step(d)) { g_waveBusy = true; drawUart(tft); g_waveBusy = false; }
+    int8_t d = (Config::demo || g_teach == T_UART) ? (Keys::hit(Keys::RIGHT)  ? 1
+                                                      : Keys::hit(Keys::LEFT) ? -1
+                                                                              : 0)
+                                                   : 0;
+    if (d && g_teach == T_UART) { // another character of the message
+        if (g_capDone && drawn && Teach::step(d)) {
+            g_waveBusy = true;
+            drawUart(tft);
+            g_waveBusy = false;
+        }
     } else if (d) {
         DemoSig::set((uint8_t)((DemoSig::which() + DemoSig::COUNT + d) % DemoSig::COUNT));
         begin(tft);
     }
-    bool previous=Keys::hit(31);
-    bool nextView=previous||Keys::hit(Keys::MODE);
-    if(nextView && g_phase==P_DONE && !g_teach && !readUart()){
-        g_smart=!g_smart;drawResult(tft);
-    }else if (nextView && g_phase == P_DONE && !g_teach && readUart()) {
-        g_smart=false;
-        g_view = (uint8_t)((g_view+(previous?NVIEW-1:1))%NVIEW);         // boxes, picture, lines
-        if (g_view == VIEW_BOXES)      drawChars(tft);
-        else if (g_view == VIEW_LINES) drawLines(tft, true);
-        else                           drawWave(tft);
+    bool previous = Keys::hit(31);
+    bool nextView = previous || Keys::hit(Keys::MODE);
+    if (nextView && g_phase == P_DONE && !g_teach && !readUart()) {
+        g_smart = !g_smart;
+        drawResult(tft);
+    } else if (nextView && g_phase == P_DONE && !g_teach && readUart()) {
+        g_smart = false;
+        g_view = (uint8_t)((g_view + (previous ? NVIEW - 1 : 1)) % NVIEW); // boxes, picture, lines
+        if (g_view == VIEW_BOXES)
+            drawChars(tft);
+        else if (g_view == VIEW_LINES)
+            drawLines(tft, true);
+        else
+            drawWave(tft);
     }
-    if (Keys::hit(Keys::DOWN) && g_phase == P_DONE && !g_teach && healthy()) return TESTER_HEALTH;
+    if (Keys::hit(Keys::DOWN) && g_phase == P_DONE && !g_teach && healthy())
+        return TESTER_HEALTH;
     uint8_t ok = Keys::press(Keys::OK);
-    if (ok == Keys::LONG) return MENU;
+    if (ok == Keys::LONG)
+        return MENU;
     // OK: the tester, whatever is on the screen (v0.19: a line that talks now
     // and then is seldom on a serial result when a hand is free). With nothing found, on AUTO, at the fastest rate (the
     // tester comes down by itself), the way up taken from where it rests.
@@ -2373,4 +3130,4 @@ uint8_t poll(Lcd& tft) {
     return STAY;
 }
 
-}
+} // namespace Insp

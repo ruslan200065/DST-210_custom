@@ -1,4 +1,5 @@
 """Hand-drawn 5x7 glyphs for the one-bit LCD. One clear column per character."""
+
 import numpy as np
 from PySide6.QtGui import QImage
 
@@ -89,19 +90,26 @@ _ 0000000000001f
 * 00150e1f0e1500
 | 04040404040404
 """
-GLYPHS={k:np.unpackbits(np.frombuffer(bytes.fromhex(v),dtype='u1')).reshape(7,8)[:,3:]*255
-        for k,v in (line.split() for line in ROWS.strip().splitlines())}
-GLYPHS[' ']=np.zeros((7,5),dtype='u1')
-for c,v in zip('ABCEHKMOPTX','АВСЕНКМОРТХ'):GLYPHS[c]=GLYPHS[v]
-for c,v in [('—','-'),('–','-'),('×','X'),('·','•'),('Δ','Д')]:GLYPHS[c]=GLYPHS[v]
-assert set('ABCDEFGHIJKLMNOPQRSTUVWXYZ')<=GLYPHS.keys()
+GLYPHS = {
+    k: np.unpackbits(np.frombuffer(bytes.fromhex(v), dtype="u1")).reshape(7, 8)[:, 3:] * 255
+    for k, v in (line.split() for line in ROWS.strip().splitlines())
+}
+GLYPHS[" "] = np.zeros((7, 5), dtype="u1")
+for c, v in zip("ABCEHKMOPTX", "АВСЕНКМОРТХ"):
+    GLYPHS[c] = GLYPHS[v]
+for c, v in [("—", "-"), ("–", "-"), ("×", "X"), ("·", "•"), ("Δ", "Д")]:
+    GLYPHS[c] = GLYPHS[v]
+assert set("ABCDEFGHIJKLMNOPQRSTUVWXYZ") <= GLYPHS.keys()
 
-def write(img,x,y,text,scale=1):
+
+def write(img, x, y, text, scale=1):
     for c in text:
-        glyph=GLYPHS.get(c,GLYPHS.get(c.upper(),GLYPHS['?']))
-        if scale>1:glyph=glyph.repeat(scale,0).repeat(scale,1)
-        img[y:y+7*scale,x:x+5*scale]=glyph
-        x+=6*scale
+        glyph = GLYPHS.get(c, GLYPHS.get(c.upper(), GLYPHS["?"]))
+        if scale > 1:
+            glyph = glyph.repeat(scale, 0).repeat(scale, 1)
+        img[y : y + 7 * scale, x : x + 5 * scale] = glyph
+        x += 6 * scale
+
 
 def bitmap(buf):
-    return QImage(buf.data,160,96,160,QImage.Format_Grayscale8).copy()
+    return QImage(buf.data, 160, 96, 160, QImage.Format_Grayscale8).copy()

@@ -29,5 +29,5 @@ void draw(Lcd& tft, const uint16_t* s, uint16_t n, bool frozen);
 void select(uint8_t i);
 bool step(int8_t d);
 
-}
+} // namespace Teach
 #endif

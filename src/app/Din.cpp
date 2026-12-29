@@ -9,9 +9,12 @@ namespace Din {
 
 static const DinFont& font(Size s) {
 #ifdef DMM_APP
-    if (s == HUGE) return NUM_HUGE;
-    if (s == MID)  return NUM_MID;
-    if (s == FIG)  return NUM_FIG;
+    if (s == HUGE)
+        return NUM_HUGE;
+    if (s == MID)
+        return NUM_MID;
+    if (s == FIG)
+        return NUM_FIG;
 #endif
     return s == SMALL ? DIN_SMALL : DIN_BIG;
 }
@@ -25,27 +28,36 @@ static uint16_t mix(uint16_t bg, uint16_t fg, uint8_t l) {
 }
 
 uint8_t advance(Size size, char c) {
-    if((uint8_t)c>=192 && (uint8_t)c<=223)return size==BIG?18:12;
-    if (c < 32 || c > 126) c = '?';
+    if ((uint8_t)c >= 192 && (uint8_t)c <= 223)
+        return size == BIG ? 18 : 12;
+    if (c < 32 || c > 126)
+        c = '?';
     return font(size).g[c - 32].adv;
 }
 
 Text::Text(Lcd& tft, Size size, int16_t x, int16_t y)
     : m_tft(tft), m_size(size), m_x(x), m_y(y), m_fg(0xFFFF), m_bg(0) {}
 
-void Text::at(int16_t x, int16_t y) { m_x = x; m_y = y; }
+void Text::at(int16_t x, int16_t y) {
+    m_x = x;
+    m_y = y;
+}
 
 size_t Text::write(uint8_t c) {
-    if(c>=192 && c<=223){
-        int k=m_size==BIG?3:2;
-        for(int y=0;y<7;y++)for(int x=0;x<5;x++)
-            if(Lcd::glyph(c,y)&(16>>x))m_tft.fillRect(m_x+x*k,m_y+y*k,k,k,m_fg);
-        m_x+=6*k;return 1;
+    if (c >= 192 && c <= 223) {
+        int k = m_size == BIG ? 3 : 2;
+        for (int y = 0; y < 7; y++)
+            for (int x = 0; x < 5; x++)
+                if (Lcd::glyph(c, y) & (16 >> x))
+                    m_tft.fillRect(m_x + x * k, m_y + y * k, k, k, m_fg);
+        m_x += 6 * k;
+        return 1;
     }
     const DinFont& f = font(m_size);
-    if (c < 32 || c > 126) c = '?';
+    if (c < 32 || c > 126)
+        c = '?';
     const DinGlyph& g = f.g[c - 32];
-    uint16_t col[4] = { m_bg, mix(m_bg, m_fg, 1), mix(m_bg, m_fg, 2), m_fg };
+    uint16_t col[4] = {m_bg, mix(m_bg, m_fg, 1), mix(m_bg, m_fg, 2), m_fg};
     int16_t y0 = (int16_t)(m_y - f.cap);
     uint32_t k = 0;
     for (uint8_t y = 0; y < f.h; y++) {
@@ -54,14 +66,23 @@ size_t Text::write(uint8_t c) {
         uint8_t runL = 0, runN = 0;
         for (uint8_t x = 0; x <= g.w; x++) {
             uint8_t l = 0;
-            if (x < g.w) { l = (f.bits[g.off + (k >> 2)] >> (2 * (k & 3))) & 3; k++; }
-            if (x < g.w && l == runL && runN) { runN++; continue; }
-            if (runN && runL) m_tft.fillRect((int16_t)(m_x + g.x + runX), (int16_t)(y0 + y), runN, 1, col[runL]);
-            runX = x; runL = l; runN = 1;
+            if (x < g.w) {
+                l = (f.bits[g.off + (k >> 2)] >> (2 * (k & 3))) & 3;
+                k++;
+            }
+            if (x < g.w && l == runL && runN) {
+                runN++;
+                continue;
+            }
+            if (runN && runL)
+                m_tft.fillRect((int16_t)(m_x + g.x + runX), (int16_t)(y0 + y), runN, 1, col[runL]);
+            runX = x;
+            runL = l;
+            runN = 1;
         }
     }
     m_x = (int16_t)(m_x + g.adv);
     return 1;
 }
 
-}
+} // namespace Din

@@ -16,11 +16,11 @@ namespace Frontend {
 
 const uint8_t RANGE_MAX = 9;
 
-void    begin();
-void    setRange(uint8_t idx);
+void begin();
+void setRange(uint8_t idx);
 uint8_t range();
-void    setCouplingDC(bool dc);
-bool    couplingDC();
+void setCouplingDC(bool dc);
+bool couplingDC();
 
 // Volts at the probe tip, with the probe at x1 (at x10, ten times as many),
 // in the converter's counts as Acquire hands them over: the 8 bits the
@@ -34,13 +34,13 @@ bool    couplingDC();
 // (calibrated()), else an estimate from two readings, the same on all.
 uint16_t countsPerVolt();                   // for the range in force
 uint16_t countsPerVoltAt(uint8_t idx);      // for range idx
-int32_t  countsToMilliVolts(int32_t counts); // a difference of counts, in mV
+int32_t countsToMilliVolts(int32_t counts); // a difference of counts, in mV
 uint16_t zeroCounts();                      // where zero volts sits
-bool     calibrated();
+bool calibrated();
 
 // Prints millivolts as volts with `decimals` places (0..3), rounded, with a
 // '+' in front of positive values if `plus`.
-void     printVolts(Print& p, int32_t mV, uint8_t decimals, bool plus);
+void printVolts(Print& p, int32_t mV, uint8_t decimals, bool plus);
 
-}
+} // namespace Frontend
 #endif

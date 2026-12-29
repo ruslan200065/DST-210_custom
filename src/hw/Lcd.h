@@ -9,58 +9,44 @@
 #include <Adafruit_GFX.h>
 
 class Lcd : public Adafruit_GFX {
-public:
-    static uint8_t glyph(uint8_t c,int row){
+  public:
+    static uint8_t glyph(uint8_t c, int row) {
         static const uint8_t ru[32][7] = {
-{14,17,17,31,17,17,17},
-{31,16,16,30,17,17,30},
-{30,17,17,30,17,17,30},
-{31,16,16,16,16,16,16},
-{6,10,10,10,10,31,17},
-{31,16,16,30,16,16,31},
-{21,21,21,14,21,21,21},
-{14,17,1,6,1,17,14},
-{17,17,19,21,25,17,17},
-{10,4,17,19,21,25,17},
-{17,18,20,24,20,18,17},
-{7,9,9,9,9,9,17},
-{17,27,21,21,17,17,17},
-{17,17,17,31,17,17,17},
-{14,17,17,17,17,17,14},
-{31,17,17,17,17,17,17},
-{30,17,17,30,16,16,16},
-{15,16,16,16,16,16,15},
-{31,4,4,4,4,4,4},
-{17,17,17,15,1,1,14},
-{4,14,21,21,21,14,4},
-{17,17,10,4,10,17,17},
-{18,18,18,18,18,31,1},
-{17,17,17,15,1,1,1},
-{21,21,21,21,21,21,31},
-{21,21,21,21,21,31,1},
-{24,16,8,14,9,9,14},
-{17,17,17,29,21,21,29},
-{16,16,16,30,17,17,30},
-{14,17,1,7,1,17,14},
-{18,21,21,29,21,21,18},
-{15,17,17,15,5,9,17}
-        };
-        return (c>=192&&c<=223&&row>=0&&row<7)?ru[c-192][row]:0;
+            {14, 17, 17, 31, 17, 17, 17}, {31, 16, 16, 30, 17, 17, 30}, {30, 17, 17, 30, 17, 17, 30},
+            {31, 16, 16, 16, 16, 16, 16}, {6, 10, 10, 10, 10, 31, 17},  {31, 16, 16, 30, 16, 16, 31},
+            {21, 21, 21, 14, 21, 21, 21}, {14, 17, 1, 6, 1, 17, 14},    {17, 17, 19, 21, 25, 17, 17},
+            {10, 4, 17, 19, 21, 25, 17},  {17, 18, 20, 24, 20, 18, 17}, {7, 9, 9, 9, 9, 9, 17},
+            {17, 27, 21, 21, 17, 17, 17}, {17, 17, 17, 31, 17, 17, 17}, {14, 17, 17, 17, 17, 17, 14},
+            {31, 17, 17, 17, 17, 17, 17}, {30, 17, 17, 30, 16, 16, 16}, {15, 16, 16, 16, 16, 16, 15},
+            {31, 4, 4, 4, 4, 4, 4},       {17, 17, 17, 15, 1, 1, 14},   {4, 14, 21, 21, 21, 14, 4},
+            {17, 17, 10, 4, 10, 17, 17},  {18, 18, 18, 18, 18, 31, 1},  {17, 17, 17, 15, 1, 1, 1},
+            {21, 21, 21, 21, 21, 21, 31}, {21, 21, 21, 21, 21, 31, 1},  {24, 16, 8, 14, 9, 9, 14},
+            {17, 17, 17, 29, 21, 21, 29}, {16, 16, 16, 30, 17, 17, 30}, {14, 17, 1, 7, 1, 17, 14},
+            {18, 21, 21, 29, 21, 21, 18}, {15, 17, 17, 15, 5, 9, 17}};
+        return (c >= 192 && c <= 223 && row >= 0 && row < 7) ? ru[c - 192][row] : 0;
     }
     using Adafruit_GFX::write;
     size_t write(uint8_t c) override {
         // Russian capitals, single byte per display cell.
-        if (c < 192 || c > 223 || gfxFont) return Adafruit_GFX::write(c);
-        if (wrap && cursor_x + 6*textsize_x > _width) { cursor_x=0; cursor_y+=8*textsize_y; }
-        if (textbgcolor!=textcolor) fillRect(cursor_x,cursor_y,6*textsize_x,8*textsize_y,textbgcolor);
-        for(int y=0;y<7;++y) for(int x=0;x<5;++x)
-            if(glyph(c,y) & (16>>x)) fillRect(cursor_x+x*textsize_x,cursor_y+y*textsize_y,textsize_x,textsize_y,textcolor);
-        cursor_x+=6*textsize_x;
+        if (c < 192 || c > 223 || gfxFont)
+            return Adafruit_GFX::write(c);
+        if (wrap && cursor_x + 6 * textsize_x > _width) {
+            cursor_x = 0;
+            cursor_y += 8 * textsize_y;
+        }
+        if (textbgcolor != textcolor)
+            fillRect(cursor_x, cursor_y, 6 * textsize_x, 8 * textsize_y, textbgcolor);
+        for (int y = 0; y < 7; ++y)
+            for (int x = 0; x < 5; ++x)
+                if (glyph(c, y) & (16 >> x))
+                    fillRect(cursor_x + x * textsize_x, cursor_y + y * textsize_y, textsize_x, textsize_y,
+                             textcolor);
+        cursor_x += 6 * textsize_x;
         return 1;
     }
-    void rxTitle(const char*,int width);
-    bool rxDirty=true,pcMute=false;
-    void rxBar(const char*,bool,bool);
+    void rxTitle(const char*, int width);
+    bool rxDirty = true, pcMute = false;
+    void rxBar(const char*, bool, bool);
     Lcd() : Adafruit_GFX(320, 240) {}
     // `stage`, when given, is called with 2..10 as begin() goes, for a probe
     // to report how far it got (or to stop there).
@@ -82,6 +68,6 @@ public:
     // drawn column by column, each column whole: no flicker).
     void pushColumn(int16_t x, int16_t y, int16_t h, const uint16_t* px);
 
-private:
+  private:
     void window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
 };

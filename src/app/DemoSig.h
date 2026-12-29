@@ -30,11 +30,11 @@ namespace DemoSig {
 enum { GND, V33, V5, RS232, TTL, PWM, RS485A, RS485B, CANH, CANL, SCL, SDA, LIN, COUNT };
 
 const char* name(uint8_t k);
-void        set(uint8_t k);
-uint8_t     which();
+void set(uint8_t k);
+uint8_t which();
 
 // The next block of samples at `hz`, in counts on the range in force.
 const uint16_t* block(uint16_t& n, uint32_t hz);
 
-}
+} // namespace DemoSig
 #endif

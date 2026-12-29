@@ -13,5 +13,5 @@ namespace CalOut {
 // from there) and after the clock is settled.
 void apply();
 
-}
+} // namespace CalOut
 #endif

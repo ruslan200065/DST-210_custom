@@ -12,10 +12,10 @@
 
 namespace Config {
 
-extern uint8_t format;          // Export::RAW or DUMP
-extern uint8_t block;           // which of the block sizes
+extern uint8_t format; // Export::RAW or DUMP
+extern uint8_t block;  // which of the block sizes
 
-extern uint8_t autoOff;         // which of the auto-off times
+extern uint8_t autoOff; // which of the auto-off times
 
 // What the tester opens on: AprecID, the menu, AprecID on made-up lines, or
 // the Logger (only where the menu has it; elsewhere the menu), or the game
@@ -58,18 +58,18 @@ const char* genOutName(uint8_t i);
 
 const uint8_t NBLOCK = 4;
 const uint8_t NAUTOOFF = 3;
-uint32_t autoOffMs();           // 0: never
+uint32_t autoOffMs(); // 0: never
 const char* autoOffName(uint8_t i);
-uint16_t blockSize();           // 0: everything in one
+uint16_t blockSize(); // 0: everything in one
 uint16_t blockSizeAt(uint8_t i);
 
-void load();                    // at start; defaults if nothing valid is there
-bool save();                    // only writes if something differs; false: it did not take
+void load(); // at start; defaults if nothing valid is there
+bool save(); // only writes if something differs; false: it did not take
 
 // The Wi-Fi bridge (apre-c3, on USART3: LINK_UART3, DST-210): its radio on or
 // off, told to it in every tick. Off at every power-on: on only when turned
 // on in Settings (the record has a byte for it, not read back).
 extern bool wifi;
 
-}
+} // namespace Config
 #endif

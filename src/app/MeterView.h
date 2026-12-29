@@ -16,10 +16,10 @@
 
 namespace MeterView {
 
-enum { STAY, MENU, LOGGER };     // what poll() asks for
+enum { STAY, MENU, LOGGER }; // what poll() asks for
 
-void begin(Lcd& tft);            // the screen drawn (the meter is on: main.cpp powers it)
-uint8_t poll(Lcd& tft);          // every turn
+void begin(Lcd& tft);   // the screen drawn (the meter is on: main.cpp powers it)
+uint8_t poll(Lcd& tft); // every turn
 
-}
+} // namespace MeterView
 #endif

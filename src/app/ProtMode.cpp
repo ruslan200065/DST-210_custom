@@ -10,13 +10,14 @@ static const uint16_t IDLE_SPAN = 768;
 
 void drawChrome(Lcd& tft) {
     tft.fillRect(0, PROT_WAVE_Y - 2, 320, 240 - PROT_WAVE_Y + 2, TH.bg);
-    tft.drawFastHLine(0, PROT_WAVE_Y - 2,           320, TH.line);
+    tft.drawFastHLine(0, PROT_WAVE_Y - 2, 320, TH.line);
     tft.drawFastHLine(0, PROT_WAVE_Y + PROT_WAVE_H, 320, TH.line);
-    tft.drawFastHLine(0, PROT_LEVEL_Y - 3,          320, TH.line);
+    tft.drawFastHLine(0, PROT_LEVEL_Y - 3, 320, TH.line);
 }
 
 void drawWave(Lcd& tft, const uint16_t* s, uint16_t n) {
-    if (!s || n == 0) return;
+    if (!s || n == 0)
+        return;
     Rs232::Stats st = Rs232::stats();
 
     // The band is never cleared as a whole: each column is repainted in one
@@ -26,7 +27,8 @@ void drawWave(Lcd& tft, const uint16_t* s, uint16_t n) {
     const int16_t bot = PROT_WAVE_Y + PROT_WAVE_H - 1;
 
     uint16_t lo = st.lo, hi = st.hi;
-    if (hi <= lo) hi = (uint16_t)(lo + 1);
+    if (hi <= lo)
+        hi = (uint16_t)(lo + 1);
 
     // Until a signal has been seen, lo and hi are only the extremes of the
     // last block, which with nothing on the probe is the noise: scaled to
@@ -42,10 +44,11 @@ void drawWave(Lcd& tft, const uint16_t* s, uint16_t n) {
 
     // the decision level, so it is plain where the bits are being split
     int32_t tv = (int32_t)st.threshold - (int32_t)lo;
-    if (tv < 0) tv = 0;
-    if ((uint32_t)tv > span) tv = (int32_t)span;
-    int16_t ty = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1
-               - (tv * (PROT_WAVE_H - 1) / (int32_t)span));
+    if (tv < 0)
+        tv = 0;
+    if ((uint32_t)tv > span)
+        tv = (int32_t)span;
+    int16_t ty = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1 - (tv * (PROT_WAVE_H - 1) / (int32_t)span));
 
     // One column covers several samples, so take the span of them rather
     // than one of them. Picking a single sample aliases badly on a line
@@ -54,57 +57,75 @@ void drawWave(Lcd& tft, const uint16_t* s, uint16_t n) {
     for (int16_t x = 0; x < 320; x++) {
         uint32_t i0 = (uint32_t)x * n / 320u;
         uint32_t i1 = (uint32_t)(x + 1) * n / 320u;
-        if (i1 <= i0) i1 = i0 + 1;
-        if (i1 > n) i1 = n;
+        if (i1 <= i0)
+            i1 = i0 + 1;
+        if (i1 > n)
+            i1 = n;
 
         uint16_t cmin = 0x0FFF, cmax = 0;
         for (uint32_t i = i0; i < i1; i++) {
             uint16_t v = s[i] & 0x0FFF;
-            if (v < cmin) cmin = v;
-            if (v > cmax) cmax = v;
+            if (v < cmin)
+                cmin = v;
+            if (v > cmax)
+                cmax = v;
         }
 
         int32_t a = (int32_t)cmin - (int32_t)lo;
         int32_t b = (int32_t)cmax - (int32_t)lo;
-        if (a < 0) a = 0;
-        if (b < 0) b = 0;
-        if ((uint32_t)a > span) a = (int32_t)span;
-        if ((uint32_t)b > span) b = (int32_t)span;
+        if (a < 0)
+            a = 0;
+        if (b < 0)
+            b = 0;
+        if ((uint32_t)a > span)
+            a = (int32_t)span;
+        if ((uint32_t)b > span)
+            b = (int32_t)span;
 
-        int16_t yb = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1
-                   - (a * (PROT_WAVE_H - 1) / (int32_t)span));
-        int16_t yt = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1
-                   - (b * (PROT_WAVE_H - 1) / (int32_t)span));
+        int16_t yb = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1 - (a * (PROT_WAVE_H - 1) / (int32_t)span));
+        int16_t yt = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1 - (b * (PROT_WAVE_H - 1) / (int32_t)span));
 
         // carry the trace over from the column before, so edges stay joined
         if (prevY >= 0) {
-            if (prevY < yt) yt = prevY;
-            if (prevY > yb) yb = prevY;
+            if (prevY < yt)
+                yt = prevY;
+            if (prevY > yb)
+                yb = prevY;
         }
-        if (yt > top) tft.drawFastVLine(x, top, (int16_t)(yt - top), TH.bg);
+        if (yt > top)
+            tft.drawFastVLine(x, top, (int16_t)(yt - top), TH.bg);
         tft.drawFastVLine(x, yt, (int16_t)(yb - yt + 1), TH.trace);
-        if (yb < bot) tft.drawFastVLine(x, (int16_t)(yb + 1), (int16_t)(bot - yb), TH.bg);
-        if(!(x%32))for(int y=top+4;y<bot;y+=6)if(y<yt||y>yb)tft.drawPixel(x,y,TH.line);
-        if ((ty < yt || ty > yb) && x%4<2) tft.drawPixel(x, ty, TH.mark);
-        prevY = (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1
-              - (((int32_t)(s[i1 - 1] & 0x0FFF) - (int32_t)lo) * (PROT_WAVE_H - 1)
-                 / (int32_t)span));
-        if (prevY < PROT_WAVE_Y) prevY = PROT_WAVE_Y;
-        if (prevY > PROT_WAVE_Y + PROT_WAVE_H - 1) prevY = PROT_WAVE_Y + PROT_WAVE_H - 1;
+        if (yb < bot)
+            tft.drawFastVLine(x, (int16_t)(yb + 1), (int16_t)(bot - yb), TH.bg);
+        if (!(x % 32))
+            for (int y = top + 4; y < bot; y += 6)
+                if (y < yt || y > yb)
+                    tft.drawPixel(x, y, TH.line);
+        if ((ty < yt || ty > yb) && x % 4 < 2)
+            tft.drawPixel(x, ty, TH.mark);
+        prevY =
+            (int16_t)(PROT_WAVE_Y + PROT_WAVE_H - 1 -
+                      (((int32_t)(s[i1 - 1] & 0x0FFF) - (int32_t)lo) * (PROT_WAVE_H - 1) / (int32_t)span));
+        if (prevY < PROT_WAVE_Y)
+            prevY = PROT_WAVE_Y;
+        if (prevY > PROT_WAVE_Y + PROT_WAVE_H - 1)
+            prevY = PROT_WAVE_Y + PROT_WAVE_H - 1;
     }
 
     // a tick where each bit was actually read
     uint8_t m = Rs232::markCount();
     for (uint8_t k = 0; k < m; k++) {
         int16_t x = (int16_t)((uint32_t)Rs232::markAt(k) * 320u / n);
-        if (x > 319) x = 319;
+        if (x > 319)
+            x = 319;
         tft.drawFastVLine(x, PROT_WAVE_Y + PROT_WAVE_H - 4, 4, TH.mark);
     }
 }
 
 void drawBus(Lcd& tft, uint16_t n) {
     tft.fillRect(0, PROT_BUS_Y, 320, PROT_BUS_H, TH.bg);
-    if (n == 0) return;
+    if (n == 0)
+        return;
 
     tft.drawFastHLine(0, PROT_BUS_Y + PROT_BUS_H / 2, 320, TH.bar);
     tft.setTextSize(1);
@@ -119,8 +140,10 @@ void drawBus(Lcd& tft, uint16_t n) {
         // A box 20 wide holds one glyph with room either side. Where two
         // characters would land on the same pixels the later one is pushed
         // along rather than drawn over the top of the earlier.
-        if (x < lastRight + 2) x = (int16_t)(lastRight + 2);
-        if (x > 300) break;
+        if (x < lastRight + 2)
+            x = (int16_t)(lastRight + 2);
+        if (x > 300)
+            break;
 
         tft.fillRect(x, PROT_BUS_Y + 2, 20, PROT_BUS_H - 4, TH.bar);
         tft.drawRect(x, PROT_BUS_Y + 2, 20, PROT_BUS_H - 4, TH.ok2);
@@ -132,7 +155,8 @@ void drawBus(Lcd& tft, uint16_t n) {
             tft.print((char)b);
         } else {
             tft.setTextColor(TH.barHi, TH.bar);
-            if (b < 0x10) tft.print('0');
+            if (b < 0x10)
+                tft.print('0');
             tft.print(b, HEX);
         }
         lastRight = (int16_t)(x + 20);
@@ -149,25 +173,35 @@ void drawStream(Lcd& tft, const char* buf, int len) {
 
     for (int ln = 0; ln < lines; ln++) {
         int base = start + ln * perLine;
-        if (base >= len) break;
+        if (base >= len)
+            break;
         int y = PROT_STREAM_Y + ln * 12;
 
         tft.setCursor(0, y);
-        tft.setTextColor(ln%2?TH.text2:TH.trace,TH.bg);
+        tft.setTextColor(ln % 2 ? TH.text2 : TH.trace, TH.bg);
         for (int i = 0; i < perLine; i++) {
-            if (base + i >= len) { tft.print("   "); continue; }
+            if (base + i >= len) {
+                tft.print("   ");
+                continue;
+            }
             uint8_t b = (uint8_t)buf[base + i];
-            if (b < 0x10) tft.print('0');
+            if (b < 0x10)
+                tft.print('0');
             tft.print(b, HEX);
             tft.print(' ');
         }
         tft.setCursor(200, y);
         for (int i = 0; i < perLine; i++) {
-            if (base + i >= len) break;
+            if (base + i >= len)
+                break;
             uint8_t b = (uint8_t)buf[base + i];
-            if (b == '\r')      { tft.setTextColor(TH.ok, TH.bg); tft.print('D'); }
-            else if (b == '\n') { tft.setTextColor(TH.ok, TH.bg); tft.print('A'); }
-            else {
+            if (b == '\r') {
+                tft.setTextColor(TH.ok, TH.bg);
+                tft.print('D');
+            } else if (b == '\n') {
+                tft.setTextColor(TH.ok, TH.bg);
+                tft.print('A');
+            } else {
                 tft.setTextColor(TH.text, TH.bg);
                 tft.print((char)((b >= 32 && b < 127) ? b : '.'));
             }
@@ -179,7 +213,8 @@ void drawStream(Lcd& tft, const char* buf, int len) {
 // with the background colour set, and padded out with this, instead of the
 // panel being cleared first: clearing made the text blink at every refresh.
 static void padTo(Lcd& tft, int16_t x) {
-    while (tft.getCursorX() + 6 <= x) tft.print(' ');
+    while (tft.getCursorX() + 6 <= x)
+        tft.print(' ');
 }
 
 void drawLevels(Lcd& tft, uint32_t sampleHz, const char* buf, int len) {
@@ -188,9 +223,12 @@ void drawLevels(Lcd& tft, uint32_t sampleHz, const char* buf, int len) {
     tft.setTextColor(TH.text2, TH.bg);
 
     tft.setCursor(0, PROT_LEVEL_Y);
-    tft.print("\314\310\315 ");  tft.print(st.lo);
-    tft.print(" \314\300\312 "); tft.print(st.hi);
-    tft.print(" \317\316\320 "); tft.print(st.threshold);
+    tft.print("\314\310\315 ");
+    tft.print(st.lo);
+    tft.print(" \314\300\312 ");
+    tft.print(st.hi);
+    tft.print(" \317\316\320 ");
+    tft.print(st.threshold);
     padTo(tft, 170);
 
     // A swing is a difference, so the front end's unknown zero cancels out of
@@ -202,13 +240,17 @@ void drawLevels(Lcd& tft, uint32_t sampleHz, const char* buf, int len) {
     padTo(tft, 320);
 
     tft.setCursor(0, PROT_LEVEL_Y + 12);
-    tft.print(sampleHz / 1000); tft.print("kS/s ");
-    tft.print(st.bitSamples >> 8); tft.print("\322/\301");
+    tft.print(sampleHz / 1000);
+    tft.print("kS/s ");
+    tft.print(st.bitSamples >> 8);
+    tft.print("\322/\301");
     padTo(tft, 110);
 
     Rs232::Format f = Rs232::format();
     tft.setCursor(110, PROT_LEVEL_Y + 12);
-    tft.print(f.dataBits); tft.print(f.parity); tft.print(f.stopBits);
+    tft.print(f.dataBits);
+    tft.print(f.parity);
+    tft.print(f.stopBits);
     tft.print(f.decided ? " \324\310\312\321" : " ...");
     padTo(tft, 190);
 
@@ -221,10 +263,25 @@ void drawLevels(Lcd& tft, uint32_t sampleHz, const char* buf, int len) {
     tft.setTextWrap(false);
     if (st.framingErrors || st.overruns || st.parityErrors || st.dropped) {
         tft.setTextColor(TH.err, TH.bg);
-        if (st.framingErrors) { tft.print('F'); tft.print(st.framingErrors); tft.print(' '); }
-        if (st.parityErrors)  { tft.print('P'); tft.print(st.parityErrors); tft.print(' '); }
-        if (st.overruns)      { tft.print('O'); tft.print(st.overruns); tft.print(' '); }
-        if (st.dropped)       { tft.print('D'); tft.print(st.dropped); }
+        if (st.framingErrors) {
+            tft.print('F');
+            tft.print(st.framingErrors);
+            tft.print(' ');
+        }
+        if (st.parityErrors) {
+            tft.print('P');
+            tft.print(st.parityErrors);
+            tft.print(' ');
+        }
+        if (st.overruns) {
+            tft.print('O');
+            tft.print(st.overruns);
+            tft.print(' ');
+        }
+        if (st.dropped) {
+            tft.print('D');
+            tft.print(st.dropped);
+        }
         tft.setTextColor(TH.text2, TH.bg);
     }
     padTo(tft, 320);
@@ -237,12 +294,14 @@ void drawLevels(Lcd& tft, uint32_t sampleHz, const char* buf, int len) {
         tft.print("\304\302. ");
         for (int8_t i = 7; i >= 0; i--) {
             tft.print((b >> i) & 1);
-            if (i == 4) tft.print(' ');
+            if (i == 4)
+                tft.print(' ');
         }
         padTo(tft, 130);
         tft.setCursor(130, PROT_LEVEL_Y + 25);
         tft.print("Hex ");
-        if (b < 0x10) tft.print('0');
+        if (b < 0x10)
+            tft.print('0');
         tft.print(b, HEX);
         padTo(tft, 200);
         tft.setCursor(200, PROT_LEVEL_Y + 25);
@@ -252,4 +311,4 @@ void drawLevels(Lcd& tft, uint32_t sampleHz, const char* buf, int len) {
     padTo(tft, 320);
 }
 
-}
+} // namespace Prot

@@ -31,28 +31,28 @@ typedef const uint16_t* (*Source)(uint16_t& n, bool& over);
 
 // What the inspector found, for the RS232 tester when OK hands over.
 struct Found {
-    bool     uart;              // a serial line was read
-    bool     inverted;          // rests low: RS232, or TTL upside down
-    uint32_t baud;              // 0 if not known
-    char     parity;            // 'N', 'E', 'O'
-    uint8_t  dataBits, stopBits;
-    uint32_t rateHz;            // the sample rate it was read at
+    bool uart;     // a serial line was read
+    bool inverted; // rests low: RS232, or TTL upside down
+    uint32_t baud; // 0 if not known
+    char parity;   // 'N', 'E', 'O'
+    uint8_t dataBits, stopBits;
+    uint32_t rateHz; // the sample rate it was read at
 };
 
 // TESTER_TEACH: as TESTER, on the tester's view of one character;
 // TESTER_HEALTH: on its bus health view (levels, bit rate, rise, fall, jitter).
 enum { STAY, MENU, TESTER, TESTER_TEACH, TESTER_HEALTH };
 
-void  enter(Lcd& tft, Source src, bool voltage=false, bool smart=false);
+void enter(Lcd& tft, Source src, bool voltage = false, bool smart = false);
 // The samples, from the DMA interrupt while one is set (main.cpp), else from
 // poll() through the source.
-void  block(const uint16_t* s, uint16_t n, bool overrun);
-uint8_t poll(Lcd& tft);   // STAY, MENU, or TESTER (open what was found in it)
-void  again(Lcd& tft);    // look again, as RUN does (the page's "again")
+void block(const uint16_t* s, uint16_t n, bool overrun);
+uint8_t poll(Lcd& tft); // STAY, MENU, or TESTER (open what was found in it)
+void again(Lcd& tft);   // look again, as RUN does (the page's "again")
 const Found& found();
 // How many results so far: each one the unit being used, for Auto off
 // (hands-off, the probe moved from pad to pad, no key pressed).
 uint32_t results();
 
-}
+} // namespace Insp
 #endif

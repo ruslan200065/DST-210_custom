@@ -33,12 +33,12 @@ uint32_t crc32(const uint8_t* p, uint16_t n);
 typedef bool (*Sink)(const uint8_t* p, uint16_t n);
 
 // Bytes off .. off+len-1 of buf, as block `blk` of `nblk`, counted from 1.
-bool block(uint8_t fmt, const uint8_t* buf, uint16_t off, uint16_t len,
-           uint16_t blk, uint16_t nblk, Sink out);
+bool block(uint8_t fmt, const uint8_t* buf, uint16_t off, uint16_t len, uint16_t blk, uint16_t nblk,
+           Sink out);
 
 // What closes an export: the end record of Intel HEX, and after a whole
 // buffer (`all`) the dump's line with the CRC-32 of all of it.
 bool finish(uint8_t fmt, const uint8_t* buf, uint16_t total, bool all, Sink out);
 
-}
+} // namespace Export
 #endif

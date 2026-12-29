@@ -20,10 +20,10 @@
 
 namespace Logger {
 
-enum { STAY, MENU, OTHER };      // what poll() asks for; OTHER: the next app (MODE)
-void enter(Lcd& tft);           // the meter powered, the screen drawn
+enum { STAY, MENU, OTHER }; // what poll() asks for; OTHER: the next app (MODE)
+void enter(Lcd& tft);       // the meter powered, the screen drawn
 uint8_t poll(Lcd& tft);
-void leave(bool keepMeter);     // the meter off, unless the scope or the DMM comes next
+void leave(bool keepMeter); // the meter off, unless the scope or the DMM comes next
 
-}
+} // namespace Logger
 #endif

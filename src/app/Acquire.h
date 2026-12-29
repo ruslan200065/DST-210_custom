@@ -44,20 +44,20 @@ const uint32_t IRQ_MAX_HZ = 1250000;
 // Called from the DMA interrupt. `overrun` says the half before went unread.
 typedef void (*BlockFn)(const uint16_t* s, uint16_t n, bool overrun);
 
-void     onBlock(BlockFn fn);           // before begin()
-bool     interruptDriven();             // true: onBlock is live, do not poll
+void onBlock(BlockFn fn); // before begin()
+bool interruptDriven();   // true: onBlock is live, do not poll
 
 // Brackets for the main loop to change state the block function also uses.
-void     pause();
-void     resume();
+void pause();
+void resume();
 
 // Forgets a half that settled while nobody was collecting, after a long
 // pause, so that it is not handed over late and counted as an overrun.
-void     discard();
+void discard();
 
-void     begin(uint32_t sampleHz);
-void     setSampleRate(uint32_t hz);
-uint32_t sampleRate();                  // what was actually achieved
+void begin(uint32_t sampleHz);
+void setSampleRate(uint32_t hz);
+uint32_t sampleRate(); // what was actually achieved
 
 // The expanded samples live until the next readyHalf() call. Demo mode
 // can borrow them only while the converter callback is disabled.
@@ -73,7 +73,7 @@ uint16_t lastHi();
 
 // After readyHalf: false once the DMA has gone on into the half it handed
 // over, so that what was read of it since may be part new samples.
-bool     halfIntact();
+bool halfIntact();
 
-}
+} // namespace Acq
 #endif

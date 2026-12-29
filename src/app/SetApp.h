@@ -15,13 +15,13 @@
 
 namespace Settings {
 
-const uint8_t STAY  = 0;
+const uint8_t STAY = 0;
 const uint8_t LEAVE = 1;
-const uint8_t ERASE = 2;        // the caller empties the buffer, then calls erased()
+const uint8_t ERASE = 2; // the caller empties the buffer, then calls erased()
 
-void    enter(Lcd& tft, int bufLen);
+void enter(Lcd& tft, int bufLen);
 uint8_t poll(Lcd& tft);
-void    erased(Lcd& tft);
+void erased(Lcd& tft);
 
-}
+} // namespace Settings
 #endif

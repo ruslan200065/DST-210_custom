@@ -12,5 +12,5 @@ namespace Beep {
 void tone(uint16_t hz, uint16_t ms);
 void poll();
 
-}
+} // namespace Beep
 #endif

@@ -18,7 +18,9 @@ namespace Menu {
 // The scope (Scope.h, SCOPE_VIEW) and the multimeter (MeterView.h, DMM_APP)
 // where the build has them.
 enum : int8_t {
-    ITEM_INSP, ITEM_TESTER, ITEM_LOCK,
+    ITEM_INSP,
+    ITEM_TESTER,
+    ITEM_LOCK,
 #ifdef SCOPE_VIEW
     ITEM_SCOPE,
 #endif
@@ -36,24 +38,24 @@ enum : int8_t {
 };
 #else
 const int8_t ITEM_TESTER = 0;
-const int8_t ITEM_INSP   = 1;
-const int8_t ITEM_TTL    = 2;
-const int8_t ITEM_SET    = 3;
-const int8_t ITEM_LOG    = -1;  // no room for a fifth
-const int8_t ITEM_SCOPE  = -1;
-const int8_t ITEM_DMM    = -1;
-const int8_t ITEM_GAME   = -1;
-const int8_t ITEM_LOCK   = -1;
+const int8_t ITEM_INSP = 1;
+const int8_t ITEM_TTL = 2;
+const int8_t ITEM_SET = 3;
+const int8_t ITEM_LOG = -1; // no room for a fifth
+const int8_t ITEM_SCOPE = -1;
+const int8_t ITEM_DMM = -1;
+const int8_t ITEM_GAME = -1;
+const int8_t ITEM_LOCK = -1;
 #endif
 
 // The check of the tester's image in flash (main.cpp): 1 whole, -1 not, 0 not
 // checked (from RAM, or a file made without the length and CRC).
 extern int8_t image;
 
-void outputBadge(Lcd&,int);
-void   draw(Lcd& tft);
-int8_t poll(Lcd& tft);    // the item started, or -1
-void   about(Lcd& tft);   // what AprecID knows; at power-up, and until a key from the menu
+void outputBadge(Lcd&, int);
+void draw(Lcd& tft);
+int8_t poll(Lcd& tft); // the item started, or -1
+void about(Lcd& tft);  // what AprecID knows; at power-up, and until a key from the menu
 
-}
+} // namespace Menu
 #endif
