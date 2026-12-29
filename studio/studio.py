@@ -1,6 +1,7 @@
 import protocols
 from assistant_bridge import Bridge
 from board_panel import BoardPanel
+from lcd_panel import Desktop
 from analysis11 import *
 from remote import Panel
 from serial.tools.list_ports import comports
@@ -113,7 +114,7 @@ def button(name,fn):
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('RusXray Studio   /   1.5   •   DST-210')
+        self.setWindowTitle('RusXray Studio   /   1.6   •   DST-210')
         self.resize(1260,790)
         self.setStyleSheet("""
         QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
@@ -151,8 +152,10 @@ class Studio(QWidget):
         self.bridge=Bridge(self)
         self.bridge.button.raise_()
         self.board=BoardPanel(self)
+        self.desktop=Desktop(self)
+        self.desktopButton=button('ПК → экран',lambda:(self.desktop.show(),self.desktop.raise_(),self.desktop.refresh()))
         self.board_button=button('Проверка платы',self.board.open_panel)
-        row(QLabel('DST-210'),self.target,self.apply,self.full,self.note,self.board_button,self.bridge.button)
+        row(QLabel('DST-210'),self.target,self.apply,self.full,self.note,self.desktopButton,self.board_button,self.bridge.button)
         self.tabs=QTabBar();self.tabs.setUsesScrollButtons(True)
         for t in ['Осциллограф','Спектр FFT','Мультиметр','UART','События','Спектрограмма','Генератор и АЧХ','Декодер','Диагностика','Пульт']:self.tabs.addTab(t)
         v.addWidget(self.tabs)
@@ -309,6 +312,7 @@ class Studio(QWidget):
             self.rate=f'{self.count11/dt:.1f} кадр/с   {(amount-self.bytes11)/dt/1000:.1f} кБ/с'
             self.bytes11=amount;self.clock11=now;self.count11=0
     def onframe(self,ts,m):
+        self.desktop.feed(ts,m)
         self.bridge.frame(ts,m)
         self.count11+=1
         if self.trap:
@@ -385,6 +389,7 @@ class Studio(QWidget):
     def follow(self,checked):
         if not checked:self.slider.setValue(self.slider.maximum());self.draw()
     def end(self):
+        self.desktop.clear()
         if self.driving:self.shutdown()
         if self.trap:self.armtrap()
         self.fast=False
@@ -469,6 +474,7 @@ class Studio(QWidget):
             except OSError as e:self.record();self.note.setText(str(e))
         self.total+=1
         if t=='hello' and self.link and trusted(m):
+            self.desktop.support='lcd20' in m.get('caps',[])
             self.firmware=m['fw'];self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb';self.bridge.refresh()
             if 'rx17' in m.get('caps',[]):self.send('rx17',enable=1)
         elif t=='tick':self.lost=m['lost']

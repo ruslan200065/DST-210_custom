@@ -1,10 +1,12 @@
-# RusXray Studio 1.5
+# RusXray Studio 1.6
 
-[Back to firmware](../README.md) · [Русский](README.ru.md) · [Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.5.0-beta.1/RusXrayStudio15-MCP-win64.zip) · [USB](../docs/USB.md)
+[Back to firmware](../README.md) · [Русский](README.ru.md) · [Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/RusXrayStudio16-MCP-win64.zip) · [USB](../docs/USB.md)
 
 Optional Windows companion for RusXray. The standalone executable is unsigned. The UI is in Russian. The screenshots use demo signals and a test LCD stream.
 
 ![Remote panel](../docs/images/remote.png)
+
+[USB display from Studio](../docs/MCP.md#lcd20)
 
 ## Guided board checks
 
@@ -22,7 +24,7 @@ Extract both EXEs from the ZIP into the same folder. Launch Studio, start Demo o
 
 ## Connect Studio
 
-Run **RusXrayStudio15.exe**. The interface is in Russian. Select **Демо** to explore the analysis tools without hardware. The remote panel requires a live connection. For actual measurements, start RusXray, click **Обновить** (refresh), choose the newly appearing COM port and click **Подключить** (connect). Close any serial monitor using that port. The update drive and the run-time serial port are different modes.
+Run **RusXrayStudio16.exe**. The interface is in Russian. Select **Демо** to explore the analysis tools without hardware. The remote panel requires a live connection. For actual measurements, start RusXray, click **Обновить** (refresh), choose the newly appearing COM port and click **Подключить** (connect). Close any serial monitor using that port. The update drive and the run-time serial port are different modes.
 
 Open **Пульт** (remote) → **Осциллограф** (scope). The left area shows periodic LCD snapshots. The middle area sends key presses to the current firmware screen. The right area reads and edits the scope setup. **Считать** fetches current values and discards unsubmitted edits. **Применить + RUN** applies all fields together and starts a fresh capture. Save a stopped trace before doing this.
 
@@ -52,7 +54,7 @@ Open **Пульт** (remote) → **Осциллограф** (scope). The left ar
 
 **Try it offline.** Click «Пример CAN» for a three-frame example. Frame two reports 1726 rpm and frame three is an unacknowledged RTR. [Profiles and limitations](../docs/GUIDE.md#bus19).
 
-![Studio 1.5 CAN example](../docs/images/studio-can.png)
+![Studio 1.6 CAN example](../docs/images/studio-can.png)
 - **Storage.** **Запись** stores incoming measurement packets in JSONL. **Открыть** loads them. The viewer keeps the latest 2,000 frames, 100,000 readings of the current series and 10,000 log lines. Export a plot to CSV, a report to TXT or the window to PNG.
 
 ## Reporting a problem

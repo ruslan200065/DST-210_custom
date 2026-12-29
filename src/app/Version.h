@@ -25,7 +25,7 @@
 #elif defined(LINK_UART3)
 #define FW_VERSION "0.88w"      // c3_210: flash_210 with Link also on USART3 (apre-c3, Wi-Fi), local
 #elif defined(NO_USB_SENDER)
-#define FW_VERSION "1.9b1"       // flash_*: no USB Sender, AprecID first in the menu
+#define FW_VERSION "2.0b1"       // flash_*: no USB Sender, AprecID first in the menu
 #else
 #define FW_VERSION "0.88u"      // t232_*: with the USB Sender, local
 #endif

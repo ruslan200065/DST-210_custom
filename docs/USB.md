@@ -51,3 +51,9 @@ Fields in order are length, flags, sequence, sample rate, counts/V ×1000, devic
 Use either command to open a mode. The device sends at most one preview per capture window, containing the latest decoded record, if buffer space permits. The count is cumulative since the last reset of the decoder. Baud is zero for pulse profiles. The hex field contains up to eight bytes.
 
 Выберите одну из двух команд для запуска режима. Если есть место в буфере, прибор передаёт последнюю запись окна. Поле count содержит число записей с последнего сброса декодера, baud равно нулю для импульсных профилей, hex содержит до восьми байтов.
+
+## lcd20 · PC → LCD
+
+Requires lcd20 and negotiated RX17 in scope RUN. The PC writes compact JSON commands with do=lcd, negative id, positive frame number f and part p. Wait for the matching ack before each next packet. Parts 0–19 each contain d with 128 Base64 characters for 96 bytes. Concatenate to 1920 bytes, row-major, 160×96, high bit first. Part 20 commits with crc equal to CRC32 of the raster masked to 31 bits. Part 21 releases the display. A new part 0 restarts assembly. The device leaves the last completed image in LCD memory while receiving the next one.
+
+В осциллографе RUN при наличии lcd20 и RX17 команда lcd принимает 20 последовательных блоков по 96 байт, каждый в Base64 с подтверждением. Нумерация с нуля, старший бит слева. Блок 20 проверяет младшие 31 бит CRC32 всего изображения. Блок 21 выключает вывод. Без новых кадров действует тайм-аут около трёх секунд.

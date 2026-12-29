@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include "Scope.h"
 #include "Drive14.h"
+#include "Screen20.h"
 #include "Build.h"
 #include "Acquire.h"
 #include "Frontend.h"
@@ -419,8 +420,20 @@ static void offer() { g_capId++; g_fresh = false; announce(); }
 bool active() { return g_on; }
 const char* runState() { return g_state == STOPPED ? "stop" : g_state == SINGLE ? "single" : "run"; }
 
+static Screen20::Frame desktop;
+static bool lcdCommand(const char* line){
+    int index=Link::fieldNum(line,"p",-1);
+    if(index==21){desktop.next=0;desktop.ready=false;desktop.last=millis()-4000u;return true;}
+    if(g_state!=RUNNING || Lab::active() || g_ap!=A_OFF)return false;
+    int32_t id=Link::fieldNum(line,"f",0);
+    if(index==20)return desktop.commit(id,Link::fieldNum(line,"crc",-1),millis());
+    char data[130];
+    return Link::field(line,"d",data,sizeof data) && desktop.part(id,index,data);
+}
+
 bool command(const char* what, const char* line) {
     if(g_on && Link::fast()){
+        if(!strcmp(what,"lcd"))return lcdCommand(line);
         if(!strcmp(what,"ctl"))return control18(line);
         if(!strcmp(what,"keep"))return Lab::renew();
         if(!strcmp(what,"out")){
@@ -947,6 +960,7 @@ void begin(Lcd& tft) {
 }
 
 void end() {
+    desktop.reset();
     Lab::release();rxPull=false;normal18=manual18=refresh18=false;
     stopConverter();
     EXTI->IMR &= ~1u;
@@ -1002,6 +1016,36 @@ static bool control18(const char* line){
         (long)value("id",0),g_tb,Frontend::range(),g_dc,g_falling,g_level,manual18,normal18,depth,cursorX[0],cursorX[1],cursors,runState(),Frontend::zeroCounts(),Frontend::countsPerVolt(),Lab::frequency(),g_ap!=A_OFF);
     Link::send(msg);
     return true;
+}
+
+static bool paintDesktop(Lcd& tft,bool& redraw){
+    if(!Link::fast() || g_state!=RUNNING || Lab::active() || g_ap!=A_OFF || millis()-desktop.last>3000){
+        if(desktop.visible){
+            tft.fillRect(0,0,320,224,TH.bg);
+            g_barOn=g_footOn=g_lineOn=g_zeroOn=false;g_lyWas=-1;redraw=true;
+        }
+        desktop.visible=false;
+        if(!Link::fast() || g_state!=RUNNING || Lab::active() || g_ap!=A_OFF)desktop.reset();
+        return false;
+    }
+    if(desktop.ready){
+        uint16_t col[192];
+        if(!desktop.visible){
+            tft.fillRect(0,0,320,224,TH.bg);
+            tft.setTextSize(1);tft.setTextColor(TH.barHi,TH.bg);
+            tft.setCursor(9,4);tft.print("RusXray   /   PC                       USB   RUN");
+            tft.setCursor(9,212);tft.print("RUN   STOP                              OK   MENU");
+        }
+        for(int x=0;x<160;x++){
+            for(int y=0;y<96;y++){
+                uint16_t ink=y<17?TH.barHi:y<42?TH.text:y<81?TH.trace:TH.mark;
+                col[y*2]=col[y*2+1]=(desktop.bits[y*20+x/8]&(128>>(x&7)))?ink:TH.bg;
+            }
+            tft.pushColumn(2*x,16,192,col);tft.pushColumn(2*x+1,16,192,col);
+        }
+        desktop.ready=false;desktop.visible=true;
+    }
+    return desktop.visible;
 }
 
 void poll(Lcd& tft, uint8_t ok) {
@@ -1129,7 +1173,8 @@ void poll(Lcd& tft, uint8_t ok) {
     static uint32_t barMs;
     // Let the PC consume every capture, limit only the local LCD refresh.
     if (Link::fast() && rearm && g_fresh && g_state==RUNNING && millis()-barMs<33)redraw=false;
-    if (redraw) { draw(tft); barMs = millis(); }
+    if (paintDesktop(tft,redraw))barMs=millis();
+    else if (redraw) { draw(tft); barMs = millis(); }
     else if (millis() - barMs > 500) { bar(tft); barMs = millis(); }   // the frequency, the state
     if (rearm && g_state == RUNNING) { sendLive(); armRun(); }
 }

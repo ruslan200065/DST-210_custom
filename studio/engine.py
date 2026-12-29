@@ -1,4 +1,5 @@
 from wire import Wire
+from lcd_wire import Uploader
 import time, json, base64, queue, threading, zlib
 import serial
 import numpy as np
@@ -44,7 +45,7 @@ class Link(threading.Thread):
         self.rx=queue.Queue(4096)
         self.tx=queue.Queue(64)
         self.error='';self.remote=False
-        self.bad=0;self.wire=Wire()
+        self.bad=0;self.wire=Wire();self.lcd=Uploader()
     def run(self):
         try:
             with serial.Serial(self.port,115200,timeout=.04,write_timeout=.3) as s:
@@ -57,11 +58,15 @@ class Link(threading.Thread):
                         cmd=self.tx.get_nowait()
                         s.write((json.dumps(cmd,separators=(',',':'))+'\n').encode())
                         if cmd['do']=='out':self.remote=bool(cmd['hz'])
+                    elif ready:
+                        line=self.lcd.poll()
+                        if line:s.write(line)
                     for m in self.wire.feed(s.read(min(65536,s.in_waiting or 1))):
                         if m.get('t')=='hello':
                             if not trusted(m): raise ValueError('Другой прибор или прошивка')
                             ready=True
                         if ready:
+                            if self.lcd.accept(m):continue
                             try: self.rx.put_nowait((time.time(),m))
                             except queue.Full:self.overflow=getattr(self,"overflow",0)+1
                     self.bad=self.wire.bad+self.wire.gaps+getattr(self,'overflow',0)

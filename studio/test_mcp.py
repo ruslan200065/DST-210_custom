@@ -84,7 +84,7 @@ async def run(root):
             w.reset()
             w.link=Link('TEST')
             def msg(t,**kw):w.accept(time.time(),dict(t=t,**kw))
-            msg('hello',proto=1,dev='DST-210',fw='RusXray 1.9b1',caps=['ctl18','rx17'])
+            msg('hello',proto=1,dev='DST-210',fw='RusXray 1.9b1',caps=['ctl18','rx17','lcd20'])
             q=w.link.tx
             msg('ack',id=q.get_nowait()['id'],ok=True)
             assert q.get_nowait()['do']=='get'
@@ -111,6 +111,12 @@ async def run(root):
             msg('ack',id=req['id'],ok=True)
             msg('state',app='logger',view='scope')
             assert (await pending)['ack']
+            layout_args=dict(layout='fft',primary='peak',secondary='rms',title='Спектр')
+            await call('display_layout',fail=True,**layout_args)
+            w.desktop.enabled.setChecked(True)
+            assert (await call('display_layout',**layout_args))['layout']=='fft'
+            assert (await call('status'))['lcd_supported']
+            w.desktop.enabled.setChecked(False)
             ctl=dict(tb=6,r=6,dc=1,man=0,level=128,norm=0,fall=0,trail=1,a=75,b=225,cur=1,zero=2048,run='run')
             for tool,args in [('scope_settings',{}),('configure_scope',dict(time_us_div=200,range_index=7,threshold=144)),('scope_action',dict(action='stop'))]:
                 pending,req=await start(tool,'ctl',**args)
@@ -224,7 +230,7 @@ async def run(root):
             w.end()
             await call('status',fail=True)
             assert not b.control.isChecked()
-            print('PASS guided inspection and 16 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
+            print('PASS guided inspection and 17 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
     finally:
         w.link=None
         w.close()

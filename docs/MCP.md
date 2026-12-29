@@ -1,13 +1,13 @@
-# RusXray Studio 1.5 · AI agents over MCP
+# RusXray Studio 1.6 · AI agents over MCP
 
-[Back to firmware](../README.md) · [Русский](MCP.ru.md) · [Download Studio + MCP](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.5.0-beta.1/RusXrayStudio15-MCP-win64.zip)
+[Back to firmware](../README.md) · [Русский](MCP.ru.md) · [Download Studio + MCP](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/RusXrayStudio16-MCP-win64.zip)
 
-Start offline on Windows x64 using Demo. For hardware measurements use RusXray 1.9 beta 1 on a DST-210. Existing 1.9 installations need no firmware update.
+Start offline on Windows x64 using Demo. For hardware measurements use RusXray 2.0 beta 1 on a DST-210. The PC-rendered LCD requires firmware 2.0 or later with lcd20 capability.
 
 ## Setup
 
-1. Extract **RusXrayStudio15.exe** and **RusXrayMCP.exe** together in a permanent directory. Verify SHA-256. Both files are unsigned.
-2. Launch **RusXrayStudio15.exe**. Choose **Демо**, open an archive or connect to a DST-210. Studio owns the serial port.
+1. Extract **RusXrayStudio16.exe** and **RusXrayMCP.exe** together in a permanent directory. Verify SHA-256. Both files are unsigned.
+2. Launch **RusXrayStudio16.exe**. Choose **Демо**, open an archive or connect to a DST-210. Studio owns the serial port.
 3. Click **ИИ · MCP**. **Копировать для Codex** copies TOML with the actual executable path. Add it once to **%USERPROFILE%\.codex\config.toml**, replacing any existing rusxray block. For another stdio client, click **Копировать JSON** and merge the rusxray entry into mcpServers. [Codex MCP setup](https://developers.openai.com/codex/mcp)
 4. Restart or reload the client. It launches RusXrayMCP.exe. Regenerate configuration if you move the files.
 5. Tick the first checkbox for reading. A separate checkbox permits mode and scope changes over USB. Save important captures first. The main window button shows the current access level.
@@ -29,6 +29,24 @@ The usual demo peak is around 1 kHz. A test MCP client received these images for
 
 The operator handles probe placement, attenuation and the physical meter setting. With USB attached use isolated low-voltage circuits with verified common ground only. Avoid mains, primary circuits and unknown potentials. The dmm command opens a screen. It cannot change the hardware selector or leads.
 
+<a id="lcd20"></a>
+
+## PC-rendered LCD
+
+1. Install RusXray 2.0 beta 1 and extract both Studio 1.6 EXEs. Connect to the device COM port, open scope RUN and turn off the generator.
+2. Click **ПК → экран**. Demo works for preview. Choose scope, FFT, trend over the last 154 updates or large digits. Select two metrics. Trend tracks the first one. Plots auto-scale. FFT shows the top 65 dB relative to peak up to half the sample rate.
+3. For custom artwork choose **Моё изображение** and open a local PNG or BMP. Use bright lines on black. Studio preserves the aspect ratio. Firmware colors horizontal bands according to its theme. Preview colors are approximate.
+4. Tick **Передавать на DST-210**. The counter shows accepted frames. Untick to stop. Closing the preview keeps uploads running. Stopping RUN, enabling OUT or losing screen updates for about three seconds restores the RusXray scope. Keep the original FNIRSI image for rollback.
+
+![Scope preview](images/pc-scope.png)
+![FFT preview](images/pc-fft.png)
+
+**Optional agent.** Also allow control in **ИИ · MCP**. The agent chooses the layout, title and metrics. Studio continuously renders them locally. No image file access is exposed to MCP.
+
+> Check lcd_supported and lcd_enabled with status. Use display_layout with fft, primary=peak and secondary=rms. Set title to Clock check. Verify lcd_frames increases in status and report missing acknowledgements.
+
+**Limits.** One-bit 160×96 raster enlarged 2×. Studio prepares up to five updates per second. Actual rate depends on USB and load. Only the newest available update is queued. Uploads pause during gaps, bulk capture or an active inspection measurement. Do not rely on this display for safety decisions. Software testing only.
+
 <a id="board"></a>
 
 ## Guided board diagnostics
@@ -37,7 +55,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 ![Two voltages compared and an upcoming ripple check](images/board-step.png)
 
-**For a real board** use both 1.5 executables. The client launches the server. Check that 16 tools are listed. Connect USB in Studio and enable reading and control under **ИИ · MCP**. Your external MCP agent plans the inspection. No model or API key is bundled. Supply the schematic or verified test points, tolerances and symptoms.
+**For a real board** use both 1.6 executables. The client launches the server. Check that 17 tools are listed. Connect USB in Studio and enable reading and control under **ИИ · MCP**. Your external MCP agent plans the inspection. No model or API key is bundled. Supply the schematic or verified test points, tolerances and symptoms.
 
 > Inspect my board through RusXray. Start with status and board_start. Use the attached schematic and symptoms. Only use confirmed test points and limits. Ask me about missing information. Explain both probe locations and the reason for each measurement. Call board_step for one point at a time and wait for my confirmation in Studio. Call board_status, compare against earlier results and choose the next check. Use frame_id to inspect the scope graph. Finish with board_finish, linking each possible cause to measured step numbers and a verification.
 
@@ -51,7 +69,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 **Agent parameters.** board_step supports dc_v (DMM), mean_v (DC mean), ripple_vpp (AC peak-to-peak), amplitude_vpp (DC peak-to-peak) and peak_hz (dominant FFT bin, DC coupling). Limits use volts or hertz. The peak may be a harmonic. Unreliable peaks require a repeat with a different range or timebase. Studio does not infer nominal values from photos.
 
-## 16 tools
+## 17 tools
 
 | Tool | Result |
 | --- | --- |
@@ -67,6 +85,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 | set_mode | Switch among the modes listed by status |
 | scope_action | Run, stop, single or autoset |
 | configure_scope | Apply full setup and run, including timebase, range, coupling, trigger, persistence and cursors |
+| display_layout | Layout, two live metrics and title. Requires local screen opt-in and control permission |
 | board_start | Open a session for a verified source, board, symptom and ground |
 | board_step | Propose the next point with absolute limits and optional comparison |
 | board_status | Phase, readings, deltas and frame IDs |

@@ -30,7 +30,7 @@ def request(tool, **args):
     try:
         name = endpoint().read_text(encoding='ascii')
     except OSError:
-        raise ValueError('Откройте Studio 1.4, выберите источник и включите ИИ · MCP.') from None
+        raise ValueError('Откройте Studio 1.6, выберите источник и включите ИИ · MCP.') from None
     if not re.fullmatch(r'RusXray-[0-9a-f]{48}', name):
         raise ValueError('Недействительная сессия Studio')
     pipe = QLocalSocket()
@@ -156,6 +156,13 @@ def board_finish(session: str, after_step: int, hypotheses: list[Hypothesis]) ->
     """Finish and return the report. after_step=len(history). List up to five tentative causes with measured step numbers and a verification for each. Use [] for insufficient evidence. No automatic file writes."""
     return request('board_finish',session=session,after_step=after_step,
                    hypotheses=[h.model_dump() for h in hypotheses])
+
+Metric = Literal['vpp','rms','mean','ac','peak','min','max']
+
+@server.tool(annotations=control)
+def display_layout(layout: Literal['scope','fft','trend','cards'],primary: Metric,secondary: Metric,title: str='') -> dict:
+    """Compose the PC-rendered DST-210 screen. Requires scope RUN, local LCD opt-in and MCP control. Choose two live scope metrics and optional 24-character title. Check lcd_frames increases via status. No arbitrary commands or file access."""
+    return request('display_layout',layout=layout,primary=primary,secondary=secondary,title=title)
 
 if __name__ == '__main__':
     qt = QCoreApplication([])

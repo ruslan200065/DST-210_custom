@@ -6,12 +6,12 @@
 
 ### Кастомная прошивка для FNIRSI DST-210
 
-![RusXray 1.9 beta 1](https://img.shields.io/badge/firmware-1.9_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 2.0 beta 1](https://img.shields.io/badge/firmware-2.0_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Скачать прошивку · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.9.0-beta.1/DST210_V0.2.0_RusXray_1.9b1.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.9.0-beta.1)
+**[Скачать прошивку · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/DST210_V0.2.0_RusXray_2.0b1.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.0.0-beta.1)
 
 </div>
 
@@ -31,12 +31,18 @@
 ## Установка и первый запуск
 
 1. Отсоедините щупы. Подключите выключенный прибор к ПК с Windows кабелем USB для передачи данных. Зажмите **MODE** и включите прибор.
-2. Скопируйте **DST210_V0.2.0_RusXray_1.9b1.bin** в папку **Upgrade file** на диске **DST-210**. Дождитесь выключения прибора.
+2. Скопируйте **DST210_V0.2.0_RusXray_2.0b1.bin** в папку **Upgrade file** на диске **DST-210**. Дождитесь выключения прибора.
 3. Отключите USB. Зажмите **RUN** и включите прибор. В меню **MODE** листает страницы, стрелки выбирают плитку, **OK** открывает её, **AUTO** показывает подсказки.
 
 [Руководство по режимам, кнопкам и откату](docs/GUIDE.ru.md)
 
 ## Что умеет сам прибор
+
+### Экран с ПК через USB
+
+Откройте осциллограф в RUN и выберите **ПК → экран** в Studio 1.6. ПК получает отсчёты, рассчитывает метрики и рисует изображение. DST-210 показывает его на своём дисплее. Можно выбрать осциллограмму, FFT, тренд, крупные цифры или собственный рисунок. [Как включить и дать управление ИИ](docs/MCP.ru.md#lcd20).
+
+![Предпросмотр FFT в Studio](docs/images/pc-fft.png)
 
 ### Прочитать CAN и другие сигналы без компьютера
 
@@ -82,11 +88,11 @@
 
 ## Дополнение для Windows
 
-**RusXray Studio 1.5** добавляет пульт по USB, длительную запись, сравнение с эталоном и экспорт. Для установки прошивки и автономной работы программа не нужна.
+**RusXray Studio 1.6** добавляет пульт по USB, длительную запись, сравнение с эталоном и экспорт. Для установки прошивки и автономной работы программа не нужна.
 
 [Руководство и скриншоты Studio](studio/README.ru.md) · [USB](docs/USB.md)
 
-**[Studio 1.5 и MCP для Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.5.0-beta.1/RusXrayStudio15-MCP-win64.zip)** · [Как подключить ИИ-агента](docs/MCP.ru.md)
+**[Studio 1.6 и MCP для Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/RusXrayStudio16-MCP-win64.zip)** · [Как подключить ИИ-агента](docs/MCP.ru.md)
 
 С разрешения оператора агент может переключить режим, настроить осциллограф, прочитать мультиметр и сопоставить осциллограмму со спектром одного кадра.
 

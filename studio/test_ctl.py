@@ -4,7 +4,7 @@ root=Path(__file__).resolve().parents[1]
 if not (root/'src/app').is_dir():root=root/'aprecio'
 scope=(root/'src/app/Scope.cpp').read_text(encoding='utf8')
 link=(root/'src/app/Link.cpp').read_text(encoding='utf8')
-body=scope[scope.index('static bool control18(const char* line){'):scope.index('void poll(Lcd& tft, uint8_t ok)')]
+body=scope[scope.index('static bool control18(const char* line){'):scope.index('static bool paintDesktop(')]
 parser=link[link.index('static const char* find('):link.index('#ifdef LINK_UART3',link.index('static const char* find('))]
 fixture=r'''
 #include <cstdio>

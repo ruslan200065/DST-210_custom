@@ -6,12 +6,12 @@
 
 ### Custom firmware for the FNIRSI DST-210
 
-![RusXray 1.9 beta 1](https://img.shields.io/badge/firmware-1.9_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 2.0 beta 1](https://img.shields.io/badge/firmware-2.0_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v1.9.0-beta.1/DST210_V0.2.0_RusXray_1.9b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v1.9.0-beta.1)
+**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/DST210_V0.2.0_RusXray_2.0b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.0.0-beta.1)
 
 </div>
 
@@ -31,12 +31,18 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 ## Install and open the menu
 
 1. Disconnect all probes. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while turning it on.
-2. Copy **DST210_V0.2.0_RusXray_1.9b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
+2. Copy **DST210_V0.2.0_RusXray_2.0b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
 3. Disconnect USB. Hold **RUN** while powering on. In the menu, **MODE** changes pages, the arrows select a tile, **OK** opens it and **AUTO** shows hints.
 
 [Read the operating guide and rollback steps](docs/GUIDE.md)
 
 ## What you can do on the instrument
+
+### PC-rendered LCD over USB
+
+Open scope RUN and select **ПК → экран** in Studio 1.6. The PC receives samples, computes metrics and renders an image for the DST-210 LCD. Choose scope, FFT, trend, large numbers or your own artwork. [Setup and AI control](docs/MCP.md#lcd20).
+
+![Studio FFT preview](docs/images/pc-fft.png)
 
 ### Read CAN and other signals on the meter
 
@@ -82,11 +88,11 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 
 ## Optional Windows companion
 
-**RusXray Studio 1.5** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 1.6** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
-**[Studio 1.5 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.5.0-beta.1/RusXrayStudio15-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
+**[Studio 1.6 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/RusXrayStudio16-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
 
 With operator permission an agent can select a mode, configure the scope, read the meter and compare a trace with the spectrum of the same capture.
 
