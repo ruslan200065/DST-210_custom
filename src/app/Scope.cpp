@@ -423,12 +423,13 @@ const char* runState() { return g_state == STOPPED ? "stop" : g_state == SINGLE 
 static Screen20::Frame desktop;
 static bool lcdCommand(const char* line){
     int index=Link::fieldNum(line,"p",-1);
-    if(index==21){desktop.next=0;desktop.ready=false;desktop.last=millis()-4000u;return true;}
+    if(index==21){desktop.next=0;desktop.ready=desktop.valid=false;desktop.dirty=0;desktop.last=millis()-4000u;return true;}
     if(g_state!=RUNNING || Lab::active() || g_ap!=A_OFF)return false;
     int32_t id=Link::fieldNum(line,"f",0);
-    if(index==20)return desktop.commit(id,Link::fieldNum(line,"crc",-1),millis());
+    if(index==20 || index==46)return desktop.commit(id,Link::fieldNum(line,"crc",-1),millis(),index==46);
+    if(index>=46)return false;
     char data[130];
-    return Link::field(line,"d",data,sizeof data) && desktop.part(id,index,data);
+    return Link::field(line,"d",data,sizeof data) && desktop.part(id,index>=22?index-22:index,data,index>=22);
 }
 
 bool command(const char* what, const char* line) {
@@ -1036,7 +1037,30 @@ static bool paintDesktop(Lcd& tft,bool& redraw){
             tft.setCursor(9,4);tft.print("RusXray   /   PC                       USB   RUN");
             tft.setCursor(9,212);tft.print("RUN   STOP                              OK   MENU");
         }
-        for(int x=0;x<160;x++){
+        if(desktop.color){
+            // Merge consecutive tiles in each half to reduce LCD window changes.
+            for(int side=0;side<2;side++){
+                for(int row=0;row<12;){
+                    if(!(desktop.dirty&(1u<<(row*2+side)))){row++;continue;}
+                    int first=row;
+                    while(row<12 && (desktop.dirty&(1u<<(row*2+side))))row++;
+                    for(int x=0;x<80;x++){
+                        int n=0;
+                        for(int r=first;r<row;r++){
+                            const uint8_t* tile=desktop.bits+(2*r+side)*96;
+                            uint16_t ink=Screen20::Frame::ink(tile[80+x/5]);
+                            for(int y=0;y<8;y++){
+                                col[n]=col[n+1]=(tile[10*y+x/8]&(128>>(x&7)))?ink:0x0883;
+                                n+=2;
+                            }
+                        }
+                        int u=side*160+x*2,v=16+first*16;
+                        tft.pushColumn(u,v,n,col);tft.pushColumn(u+1,v,n,col);
+                    }
+                }
+            }
+            desktop.dirty=0;
+        }else for(int x=0;x<160;x++){
             for(int y=0;y<96;y++){
                 uint16_t ink=y<17?TH.barHi:y<42?TH.text:y<81?TH.trace:TH.mark;
                 col[y*2]=col[y*2+1]=(desktop.bits[y*20+x/8]&(128>>(x&7)))?ink:TH.bg;

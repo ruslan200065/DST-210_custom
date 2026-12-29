@@ -326,7 +326,7 @@ class Bridge(QDialog):
         if tool=='display_layout':return w.desktop.apply_ai(**a)
         if tool=='status':
             if self.last_id:self.scope(self.last_id)
-            return dict(studio='1.7',lcd_supported=w.desktop.support,lcd_enabled=w.desktop.enabled.isChecked(),
+            return dict(studio='1.8',lcd_color=w.desktop.color,lcd_tiles=getattr(getattr(w.link,'lcd',None),'tiles',0),lcd_supported=w.desktop.support,lcd_enabled=w.desktop.enabled.isChecked(),
                         lcd_frames=w.link.lcd.completed if w.link else 0,lcd_failed=w.link.lcd.failed if w.link else 0,
                         lcd_layout=w.desktop.layout_data(),board_session=w.board.j.info['session'] if w.board.j and w.board.owner==self.session else None,
                         firmware=w.firmware if w.ready else None,control=self.control.isChecked(),

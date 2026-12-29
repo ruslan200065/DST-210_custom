@@ -4,16 +4,16 @@
 
 ## 1. Check the target
 
-RusXray 2.0 beta 1 is for the **FNIRSI DST-210 with 1 MB flash**. The update combines the V0.2.0 factory application and RusXray. The USB controls and firmware have been tested with software fixtures only. Keep the original FNIRSI update available for rollback. If the hardware or flash capacity is uncertain, do not flash the update.
+RusXray 2.1 beta 1 is for the **FNIRSI DST-210 with 1 MB flash**. The update combines the V0.2.0 factory application and RusXray. The USB controls and firmware have been tested with software fixtures only. Keep the original FNIRSI update available for rollback. If the hardware or flash capacity is uncertain, do not flash the update.
 
 > [!WARNING]
 > Disconnect probes and external circuits before updating. For USB use, start with an isolated, battery-powered low-voltage circuit. Verify that the PC, generator and circuit can share a ground. Do not use USB with mains-referenced nodes, unknown potentials or the primary side of power supplies. The software cannot change the safety rating of an instrument.
 
 ## 2. Install or restore
 
-1. Download the [beta assets](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.0.0-beta.1). Check the file hashes against **SHA256SUMS.txt**.
+1. Download the [beta assets](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.1.0-beta.1). Check the file hashes against **SHA256SUMS.txt**.
 2. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while powering on. Look for *Firmware Upgrade* and the *DST-210* drive.
-3. Copy **DST210_V0.2.0_RusXray_2.0b1.bin** into the drive’s **Upgrade file** folder using Explorer. Wait for the unit to finish and power off. Only use the combined image.
+3. Copy **DST210_V0.2.0_RusXray_2.1b1.bin** into the drive’s **Upgrade file** folder using Explorer. Wait for the unit to finish and power off. Only use the combined image.
 4. Hold **RUN** while powering on to start RusXray. A normal power-on starts the factory application. To restore the original firmware, repeat the update procedure using the unmodified FNIRSI update file for your unit.
 
 ## Operating the DST-210 offline
@@ -153,6 +153,6 @@ On page **5/5**, open **29** for automatic Classic CAN search or **30** to start
 
 ---
 
-[Optional USB companion · Studio 1.7](../studio/README.md)
+[Optional USB companion · Studio 1.8](../studio/README.md)
 
 [USB display from Studio](MCP.md#lcd20)

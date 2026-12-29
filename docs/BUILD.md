@@ -32,7 +32,7 @@ py -3.11 -m venv .venv
 
 The build compiles decode19.cpp into rx19.dll and bundles it into the EXE. Для запуска из исходников сначала соберите rx19.dll командой g++ из build.ps1.
 
-Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовые файлы / Outputs — `studio/dist/RusXrayStudio17.exe` + `studio/dist/RusXrayMCP.exe`.
+Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовые файлы / Outputs — `studio/dist/RusXrayStudio18.exe` + `studio/dist/RusXrayMCP.exe`.
 
 | Test | Coverage · Проверка |
 | --- | --- |
@@ -42,6 +42,8 @@ Run from source with `python studio.py`. Запуск из исходников 
 | `test19.py` | 17 decoder profiles, CAN rates, CRC, partial frames, OBD-II · 17 профилей, скорости CAN, CRC, обрезанные кадры, OBD-II |
 | `test_ctl.py` | Actual C++ control handler with peripheral stubs · Обработчик команд C++ с имитацией периферии |
 | test_designer.py | Fonts, widgets, layouts, probe bindings, undo · Шрифт, блоки, подсказки и отмена |
+| test_color21.py | RGB565, delta, lost frames · Цвета, частичные обновления и потери |
+| test_scale171.py | Scale and CSV · Масштаб и экспорт |
 | test_lcd.py | PC pixels through C++ LCD handler, corruption and timeout · Передача изображения, CRC, тайм-аут |
 | test_board.py | Journal, tolerances, demo, retry and report · Журнал, допуски, демо, повтор и отчёт |
 | test_mcp.py | MCP stdio round-trip, synthetic signals, images and USB stubs · Разрешения MCP, графики и имитация USB |

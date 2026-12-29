@@ -1,4 +1,5 @@
 """PC-rendered scope dashboards. The device only expands bits and adds local status."""
+from color21 import encode21
 import time
 import numpy as np
 from PySide6.QtCore import Qt,QRect,QTimer
@@ -30,6 +31,7 @@ class Desktop(QDialog):
     def __init__(self,w):
         super().__init__(w)
         self.w=w
+        self.color=False
         self.support=False
         self.setWindowTitle('RusXray  /  Экран с ПК')
         self.setFixedWidth(530)
@@ -116,6 +118,7 @@ class Desktop(QDialog):
 
     def clear(self):
         self.enabled.setChecked(False)
+        self.color=False
         self.support=False
         self.latest=None
         self.history={k:[] for k in METRICS}
@@ -164,8 +167,10 @@ class Desktop(QDialog):
             if self.w.mode=='usb':source=f'USB  •  {max(0,time.time()-ts):.1f} с назад'
             elif self.w.mode=='file':source='АРХИВ'
         else:m=next(demo(0))
-        img=render(validate(widgets),m,self.history,self.result(),self.probe())
-        return encode(img)[1],source
+        color=self.color or self.w.mode!='usb'
+        inks=np.zeros((12,32),dtype='u1') if color else None
+        img=render(validate(widgets),m,self.history,self.result(),self.probe(),inks)
+        return (encode21(img,inks) if color else encode(img))[1],source
 
     def check_remote(self):
         if not (self.w.bridge.control.isChecked() and self.enabled.isChecked() and self.support
@@ -232,24 +237,28 @@ class Desktop(QDialog):
         ts,m=self.latest
         args=self.layout_data()
         kind=args['layout']
+        color=self.color or w.mode=='demo'
+        inks=None
         if kind=='image':
             if self.picture is None:
                 self.canvas.setText('Выберите монохромный рисунок')
                 return self.note.setText('Светлые области на тёмном фоне • 160 × 96')
             img=self.picture
         else:
+            measured=measure(m)
             if ts!=self.last:
                 self.last=ts
-                values=measure(m)[0]
+                values=measured[0]
                 for key,val in values.items():
                     self.history[key].append(val)
                     self.history[key]=self.history[key][-154:]
-            img=render(self.current_widgets(),m,self.history,self.result(),self.probe())
-        raw,preview=encode(img)
+            if color:inks=np.zeros((12,32),dtype='u1')
+            img=render(self.current_widgets(),m,self.history,self.result(),self.probe(),inks,measured)
+        raw,preview=encode21(img,inks) if color else encode(img)
         self.canvas.setPixmap(QPixmap.fromImage(preview).scaled(480,288))
         if enabled:
             sender=w.link.lcd
             sender.offer(raw)
-            self.note.setText(f'Подтверждено кадров   {sender.completed}     •     Ошибки   {sender.failed}'+
+            self.note.setText(('16 цветов • ' if color else 'LCD20 • ')+f'Подтверждено кадров   {sender.completed}     •     Ошибки   {sender.failed}'+
                 ('     •     Нет свежего подтверждения' if time.monotonic()-sender.last>3 else ''))
-        else:self.note.setText('Предпросмотр • для передачи откройте осциллограф RUN на RusXray 2.0.')
+        else:self.note.setText('Предпросмотр • для передачи откройте осциллограф RUN на RusXray 2.0 или 2.1.')

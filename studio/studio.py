@@ -18,6 +18,7 @@ class Chart(QWidget):
         super().__init__()
         self.setMinimumSize(500,240)
         self.x=[]
+        self.step=0
         self.reset()
     def reset(self):
         self.zoom=1
@@ -65,6 +66,9 @@ class Chart(QWidget):
         lo,hi=y.min(),y.max()
         overlay=self.overlay[a:b] if self.overlay is not None and len(self.overlay)==len(self.y) else None
         if overlay is not None:lo=min(lo,overlay.min());hi=max(hi,overlay.max())
+        if self.step and hi-lo<16*self.step:
+            mid=round((hi+lo)/(2*self.step))*self.step
+            lo,hi=mid-8*self.step,mid+8*self.step
         pad=max(.0001,(hi-lo)*.12)
         lo-=pad;hi+=pad
         for i in range(9):
@@ -80,19 +84,21 @@ class Chart(QWidget):
         p.drawText(82,h+88,self.units[0])
         X=82+(x-x[0])*w/max(1e-18,x[-1]-x[0])
         Y=46+(hi-y)*h/(hi-lo)
-        if overlay is not None:
-            p.setPen(QPen(QColor(gold),1.4))
-            p.drawPolyline(QPolygonF([QPointF(u,v) for u,v in zip(X,46+(hi-overlay)*h/(hi-lo))][::max(1,len(X)//2500)]))
-        p.setPen(QPen(QColor(self.color),1.7))
-        p.setRenderHint(QPainter.Antialiasing)
-        if len(y)>w*3:
-            step=len(y)//w
-            z=y[:step*w].reshape(w,step)
-            idx=np.column_stack((z.argmin(1),z.argmax(1)))
-            ids=np.r_[(np.sort(idx,axis=1)+np.arange(w)[:,None]*step).flatten(),np.arange(w*step,len(y))]
-            X,Y=X[ids],Y[ids]
-        if len(y)==1:p.drawEllipse(QPointF(X[0],Y[0]),3,3)
-        else:p.drawPolyline(QPolygonF([QPointF(u,v) for u,v in zip(X,Y)]))
+        def trace(xx,yy,color,width):
+            if len(yy)>w*3:
+                step=len(yy)//w
+                z=yy[:step*w].reshape(w,step)
+                idx=np.column_stack((z.argmin(1),z.argmax(1)))
+                ids=np.r_[(np.sort(idx,axis=1)+np.arange(w)[:,None]*step).flatten(),np.arange(w*step,len(yy))]
+                xx,yy=xx[ids],yy[ids]
+            dense=np.abs(np.diff(yy)).sum()>8*w
+            p.setPen(QPen(QColor(color),1 if dense else width))
+            p.setRenderHint(QPainter.Antialiasing,not dense)
+            if len(yy)==1:p.drawEllipse(QPointF(xx[0],yy[0]),3,3)
+            else:p.drawPolyline(QPolygonF([QPointF(u,v) for u,v in zip(xx,yy)]))
+        if overlay is not None:trace(X,46+(hi-overlay)*h/(hi-lo),gold,1.4)
+        trace(X,Y,self.color,1.7)
+        p.setRenderHint(QPainter.Antialiasing,False)
         p.setPen(QPen(QColor(gold),1))
         self.marks=[k for k in self.marks if k<len(self.x)]
         info=[]
@@ -114,7 +120,7 @@ def button(name,fn):
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('RusXray Studio   /   1.7   •   DST-210')
+        self.setWindowTitle('RusXray Studio   /   1.8   •   DST-210')
         self.resize(1260,790)
         self.setStyleSheet("""
         QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
@@ -223,7 +229,11 @@ class Studio(QWidget):
         self.over=QCheckBox('Показать эталон');self.over.toggled.connect(self.draw)
         self.triglo=dec(-1.5);self.trighi=dec(2)
         self.catch=button('Ловить сбой',self.armtrap)
-        group(0,button('Запомнить эталон',self.remember),self.over,QLabel('Сбой вне'),self.triglo,self.trighi,QLabel('В'),self.catch)
+        self.stable=QCheckBox('Стаб. Y')
+        self.stable.setToolTip('Минимальная высота шкалы — 16 шагов USB. Снимите галочку для растяжки слабых сигналов.')
+        self.stable.setChecked(True)
+        self.stable.toggled.connect(self.draw)
+        group(0,button('Запомнить эталон',self.remember),self.over,self.stable,QLabel('Сбой вне'),self.triglo,self.trighi,QLabel('В'),self.catch)
         self.shape=combo('Синус|Меандр|Треугольник|Пила ↑|Пила ↓')
         self.hz=num(1,10000,1000);self.mv=num(100,2800,1000);self.duty=num(5,95,50)
         self.startgen=button('Включить',lambda:self.startout(False))
@@ -357,6 +367,7 @@ class Studio(QWidget):
         self.off.setEnabled(self.driving)
         self.catch.setEnabled(self.ready or self.mode=='demo')
         self.chart.overlay=None
+        self.chart.step=0
         self.chart.setVisible(j in (0,1,2,6))
     def heat(self):
         if not self.falls:return
@@ -474,6 +485,7 @@ class Studio(QWidget):
             except OSError as e:self.record();self.note.setText(str(e))
         self.total+=1
         if t=='hello' and self.link and trusted(m):
+            self.desktop.color='lcd21' in m.get('caps',[])
             self.desktop.support='lcd20' in m.get('caps',[])
             self.firmware=m['fw'];self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb';self.bridge.refresh()
             if 'rx17' in m.get('caps',[]):self.send('rx17',enable=1)
@@ -601,6 +613,10 @@ class Studio(QWidget):
             foot=f"{stamp}    •    {m.get('src','')}    •    {len(y)} точек    •    {fs:g} отсч./с    •    {m.get('coupling','').upper()}"
             if j==0:
                 x=np.arange(len(y))*1e6/fs
+                if self.stable.isChecked():self.chart.step=1/m['perVolt']
+                if np.ptp(y)*m['perVolt']<1.01:
+                    info[0]='Размах ≤ 1 шага USB'
+                    vals[0]=f"{1000/m['perVolt']:.4g} мВ/шаг"
                 if self.over.isChecked() and self.ref:
                     if self.ref['hz']==fs and self.ref['cnt']==len(y) and self.ref.get('coupling')==m.get('coupling'):
                         self.chart.overlay=volts(self.ref)

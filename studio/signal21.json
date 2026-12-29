@@ -1,0 +1,50 @@
+[
+  {
+    "color": "ice",
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 2,
+    "text": "RX • СИГНАЛ",
+    "metric": "vpp",
+    "low": 0,
+    "high": 5,
+    "kind": "text"
+  },
+  {
+    "color": "auto",
+    "x": 0,
+    "y": 2,
+    "w": 8,
+    "h": 4,
+    "text": "",
+    "metric": "mean",
+    "low": 0,
+    "high": 5,
+    "kind": "value"
+  },
+  {
+    "color": "auto",
+    "x": 8,
+    "y": 2,
+    "w": 8,
+    "h": 4,
+    "text": "",
+    "metric": "vpp",
+    "low": 0,
+    "high": 5,
+    "kind": "value"
+  },
+  {
+    "color": "auto",
+    "x": 0,
+    "y": 6,
+    "w": 16,
+    "h": 6,
+    "text": "",
+    "metric": "vpp",
+    "low": 0,
+    "high": 5,
+    "kind": "scope"
+  }
+]

@@ -1,4 +1,5 @@
 """Local editor for the same validated layouts that the MCP tools accept."""
+from color21 import LABELS,HEX
 import json
 from pathlib import Path
 from PySide6.QtCore import Qt,QTimer,QRect
@@ -93,9 +94,11 @@ class Editor(QDialog):
         form=QFormLayout()
         side.addLayout(form)
         self.inputs={}
-        for key,label,choices in [('kind','Блок',TYPES),('metric','Данные',METRICS)]:
+        for key,label,choices in [('kind','Блок',TYPES),('metric','Данные',METRICS),('color','Цвет',LABELS)]:
             w=QComboBox()
             for code,name in choices.items():w.addItem(name,code)
+            if key=='color':
+                for i,c in enumerate(HEX,1):w.setItemData(i,QColor('#'+c),Qt.DecorationRole)
             self.inputs[key]=w
             form.addRow(label,w)
         self.inputs['text']=QLineEdit()

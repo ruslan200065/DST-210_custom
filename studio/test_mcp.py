@@ -84,7 +84,7 @@ async def run(root):
             w.reset()
             w.link=Link('TEST')
             def msg(t,**kw):w.accept(time.time(),dict(t=t,**kw))
-            msg('hello',proto=1,dev='DST-210',fw='RusXray 1.9b1',caps=['ctl18','rx17','lcd20'])
+            msg('hello',proto=1,dev='DST-210',fw='RusXray 2.1b1',caps=['ctl18','rx17','lcd20','lcd21'])
             q=w.link.tx
             msg('ack',id=q.get_nowait()['id'],ok=True)
             assert q.get_nowait()['do']=='get'
@@ -113,7 +113,7 @@ async def run(root):
             assert (await pending)['ack']
             layout_args=dict(layout='fft',primary='peak',secondary='rms',title='Спектр')
             await call('display_layout',fail=True,**layout_args)
-            widgets=[dict(kind='probe',x=0,y=0,w=16,h=3,text='GND → TP1'),
+            widgets=[dict(kind='probe',x=0,y=0,w=16,h=3,text='GND → TP1',color='orange'),
                      dict(kind='scope',x=0,y=3,w=16,h=5),dict(kind='value',metric='mean',x=0,y=8,w=16,h=4)]
             await call('display_preview',image=True,widgets=widgets)
             await call('display_build',widgets=widgets,fail=True)
@@ -122,7 +122,9 @@ async def run(root):
             assert (await call('status'))['lcd_supported']
             assert (await call('display_build',widgets=widgets))['applied_to_studio']
             await call('display_build',widgets=widgets+[widgets[0]],fail=True)
-            assert (await call('status'))['lcd_layout']['layout']=='custom'
+            state=await call('status')
+            assert state['lcd_color'] and state['lcd_layout']['widgets'][0]['color']=='orange'
+            await call('display_build',widgets=[dict(widgets[0],color='invalid')],fail=True)
             assert (await call('display_undo'))['layout']=='fft'
             w.desktop.enabled.setChecked(False)
             ctl=dict(tb=6,r=6,dc=1,man=0,level=128,norm=0,fall=0,trail=1,a=75,b=225,cur=1,zero=2048,run='run')

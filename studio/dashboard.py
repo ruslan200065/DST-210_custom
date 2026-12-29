@@ -1,4 +1,5 @@
 """Declarative layouts. Coordinates are cells of 10x8 pixels. No scripts or file access."""
+from color21 import LABELS,ink
 import math
 import textwrap
 import numpy as np
@@ -8,7 +9,7 @@ from pixel17 import GLYPHS,write,bitmap
 TYPES={'text':'Подпись','value':'Показание','scope':'Осциллограмма','fft':'Спектр FFT',
        'trend':'История','bar':'Допуск','probe':'Щупы','result':'Итог шага'}
 METRICS={'vpp':'Размах','rms':'СКЗ','mean':'Среднее','ac':'СКЗ AC','peak':'Пик FFT','min':'Минимум','max':'Максимум'}
-FIELDS=dict(x=0,y=0,w=16,h=2,text='',metric='vpp',low=0,high=5)
+FIELDS=dict(color='auto',x=0,y=0,w=16,h=2,text='',metric='vpp',low=0,high=5)
 def item(kind,x,y,w,h,**kwargs):
     return dict(FIELDS,kind=kind,x=x,y=y,w=w,h=h,**kwargs)
 
@@ -25,6 +26,7 @@ def validate(items):
         require(isinstance(raw,dict) and set(raw)<=set(FIELDS)|{'kind'},'Неизвестные параметры')
         b={**FIELDS,**raw}
         k=b.get('kind')
+        require(type(b['color']) is str and b['color'] in LABELS,'Неизвестный цвет')
         require(type(k) is str and type(b['metric']) is str and k in TYPES and b['metric'] in METRICS,'Неверный тип или величина')
         x,y,w,h=[b[m] for m in 'xywh']
         require(all(type(v) is int for v in (x,y,w,h)) and min(w,h)>0 and x>=0 and y>=0 and x+w<=16 and y+h<=12,'За пределами поля 16 × 12')
@@ -67,11 +69,14 @@ def number(v,key,capacity):
         if len(t)<=capacity:return t
     return '—'
 
-def graph(img,z,fft):
+def graph(img,z,fft,step=0):
     if not len(z):return
     h,w=img.shape
     hi,lo=float(max(z)),float(min(z))
-    if hi-lo<1e-9:hi+=.5;lo-=.5
+    if step and hi-lo<16*step:
+        mid=round((hi+lo)/(2*step))*step
+        hi,lo=mid+8*step,mid-8*step
+    elif hi-lo<1e-9:hi+=.5;lo-=.5
     if fft:lo=hi-65
     img[1::max(5,h//3),2::12]=255
     pts=np.clip(np.rint(1+(hi-z)*(h-3)/(hi-lo)),1,h-2).astype(int)
@@ -85,24 +90,27 @@ def graph(img,z,fft):
         img[low:high+1,x]=255
         last=part[-1]
 
-def render(items,m,history,result=None,probe=None):
-    vals,wave,fft,clip=measure(m)
+def render(items,m,history,result=None,probe=None,inks=None,measured=None):
+    vals,wave,fft,clip=measured if measured is not None else measure(m)
     img=np.zeros((96,160),dtype='u1')
     for b in items:
         x,y,w,h=b['x']*10,b['y']*8,b['w']*10,b['h']*8
         k,key,s=b['kind'],b['metric'],b['text'].upper()
+        if inks is not None:
+            inks[y//8:(y+h)//8,x//5:(x+w)//5]=ink(b,vals,clip,result)
         box=img[y:y+h,x+1:x+w-1]
         width=w-2
         def center(row,txt,scale=1):
             write(box,(width-(len(txt)*6-1)*scale)//2,row,txt,scale)
         if k in ('scope','fft','trend'):
             z=wave if k=='scope' else fft if k=='fft' else np.array(history.get(key,[]))
+            step=1/m['perVolt'] if k=='scope' else 0
             if h>=40 and w>=130:
-                graph(box[:-11],z,k=='fft')
+                graph(box[:-11],z,k=='fft',step)
                 caption=(f"0 - {m['hz']/2000:.4g} кГц" if k=='fft' else
                          f"{len(z)} ТОЧЕК" if k=='trend' else f"{len(wave)*1000/m['hz']:.4g} мс")
                 center(h-9,caption)
-            else:graph(box,z,k=='fft')
+            else:graph(box,z,k=='fft',step)
         elif k in ('probe','text'):
             if k=='probe' and not s:
                 s=probe.upper() if probe else 'НЕТ АКТИВНОГО ШАГА'
@@ -166,6 +174,7 @@ def standard(title,kind,primary,second):
     return [header,item('value',0,2,8,3,metric=primary),item('value',8,2,8,3,metric=second),item(kind,0,5,16,7,metric=primary)]
 
 TEMPLATES={
+ 'Цветной сигнал':[item('text',0,0,16,2,text='RX • СИГНАЛ',color='ice'),item('value',0,2,8,4,metric='mean'),item('value',8,2,8,4,metric='vpp'),item('scope',0,6,16,6)],
  'Новый экран':[item('text',0,0,16,2,text='RUSXRAY')],
  'Сигнал':standard('СИГНАЛ','scope','vpp','rms'),
  'Два графика':[item('scope',0,0,16,4),item('value',0,4,8,4,metric='peak'),item('value',8,4,8,4),item('fft',0,8,16,4)],

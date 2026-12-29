@@ -32,7 +32,7 @@ def request(tool, **args):
     try:
         name = endpoint().read_text(encoding='ascii')
     except OSError:
-        raise ValueError('Откройте Studio 1.7, выберите источник и включите ИИ · MCP.') from None
+        raise ValueError('Откройте Studio 1.8, выберите источник и включите ИИ · MCP.') from None
     if not re.fullmatch(r'RusXray-[0-9a-f]{48}', name):
         raise ValueError('Недействительная сессия Studio')
     pipe = QLocalSocket()
@@ -174,13 +174,14 @@ class Widget(BaseModel):
     w: int
     h: int
     text: str=''
+    color: Literal['auto','white','mint','cyan','blue','indigo','violet','pink','red','orange','yellow','lime','green','silver','steel','sand','ice']='auto'
     metric: Metric='vpp'
     low: float=0
     high: float=5
 
 @server.tool(annotations=read,structured_output=False)
 def display_preview(widgets: list[Widget]):
-    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
+    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Use color per widget with lcd_color support. Auto bar is green inside, yellow near bounds (10%), red outside; result follows board status. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
     return image_result(request('display_preview',widgets=[b.model_dump(exclude_defaults=True) for b in widgets]))
 
 @server.tool(annotations=control)
