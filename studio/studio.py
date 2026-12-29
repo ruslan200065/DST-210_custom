@@ -1,4 +1,5 @@
 import protocols
+from smart22 import inspect_input,learn
 from assistant_bridge import Bridge
 from board_panel import BoardPanel
 from lcd_panel import Desktop
@@ -120,7 +121,7 @@ def button(name,fn):
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('RusXray Studio   /   1.8   •   DST-210')
+        self.setWindowTitle('RusXray Studio   /   2.0   •   DST-210')
         self.resize(1260,790)
         self.setStyleSheet("""
         QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
@@ -151,7 +152,7 @@ class Studio(QWidget):
         self.rec=button('●  Запись',self.record)
         row(brand,None,self.status,self.port,button('Обновить',self.refresh),self.go,button('Демо',self.demo_mode),self.rec,button('Открыть',self.load))
         self.target=QComboBox();self.target.setMinimumWidth(166)
-        for label,t in zip(['Осциллограф','Мультиметр','Инспектор','Тестер UART','Меню','Настройки','Регистратор','Питание','Сбои','Снимки','Генератор','FFT','CAN','Декодер'],['scope','dmm','insp','tester','menu','set','logger','power','fault','events','gen','fft','can','decode']):self.target.addItem(label,t)
+        for label,t in zip(['Осциллограф','Мультиметр','Инспектор','Тестер UART','Меню','Настройки','Регистратор','Питание','Сбои','Снимки','Генератор','FFT','CAN','Декодер','Ёмкость RC','Тестер RC'],['scope','dmm','insp','tester','menu','set','logger','power','fault','events','gen','fft','can','decode','capstep','rctest']):self.target.addItem(label,t)
         self.apply=button('Открыть на приборе',lambda:self.panel.openapp(self.target.currentData()))
         self.full=button('Загрузить STOP',self.pull)
         self.note=QLabel();self.note.setMinimumWidth(60);self.note.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
@@ -193,6 +194,13 @@ class Studio(QWidget):
             self.quick.append(button(name,lambda n=op:self.panel.control(n)))
         self.remoteButton=button('Пульт DST-210',lambda:self.tabs.setCurrentIndex(9))
         self.quicklabel=QLabel()
+        self.inputMode=QComboBox()
+        self.inputMode.addItems(['RAW • исходный','RAW + сглаживание','RAW + без фона'])
+        self.inputMode.setToolTip('Бирюзовый — исходный сигнал. Золотой — обработанная копия. Реальные 50/60 Гц тоже могут ослабнуть в копии.')
+        self.inputMode.currentIndexChanged.connect(self.draw)
+        self.train=button('Запомнить фон',self.learn_input)
+        self.inputInfo=QLabel()
+        row(self.inputMode,self.train,self.inputInfo,None)
         row(self.remoteButton,*self.quick,self.quicklabel,None)
         v.addWidget(self.stack,1)
         self.slider=QSlider(Qt.Horizontal)
@@ -368,6 +376,8 @@ class Studio(QWidget):
         self.catch.setEnabled(self.ready or self.mode=='demo')
         self.chart.overlay=None
         self.chart.step=0
+        for widget in (self.inputMode,self.train,self.inputInfo):widget.setVisible(j==0)
+        self.inputInfo.clear()
         self.chart.setVisible(j in (0,1,2,6))
     def heat(self):
         if not self.falls:return
@@ -386,6 +396,9 @@ class Studio(QWidget):
         self.port.setEditable(True);self.port.setCurrentIndex(-1);self.port.lineEdit().setPlaceholderText('Порт USB')
         self.port.setFixedWidth(102)
     def reset(self):
+        self.background=None
+        self.analysisCache=None
+        self.train.setText('Запомнить фон')
         self.clear11()
         self.frames=deque(maxlen=2000);self.points=deque(maxlen=100000)
         self.total=self.lost=self.bad=self.i=self.nbytes=0
@@ -394,6 +407,15 @@ class Studio(QWidget):
         for t in self.logs:t.clear()
         self.pause.setChecked(False);self.slider.setRange(0,0)
         self.chart.reset();self.note.clear();self.draw()
+    def learn_input(self):
+        if self.background:
+            self.background=None
+            self.train.setText('Запомнить фон')
+        elif self.frozen:
+            try:self.background=learn(self.frozen[1])
+            except ValueError as e:self.note.setText(str(e));return
+            self.train.setText('Забыть фон')
+        self.draw()
     def seek(self,i):
         if self.frames:self.frozen=self.frames[min(i,len(self.frames)-1)]
         self.draw()
@@ -472,6 +494,7 @@ class Studio(QWidget):
         t=m['t']
         stamp=time.strftime('%H:%M:%S',time.localtime(ts))+f'.{int(ts*1000)%1000:03d}'
         self.last_rx=time.monotonic()
+        if hasattr(self,'desktop'):self.desktop.receive(ts,m)
         if t=='hello' and self.ready:self.board.interrupt('Повторная инициализация USB')
         if self.link and t in ('hello','screen','ctl','state','ack'):
             internal=t=='ack' and m.get('id') in self.panel.req
@@ -485,6 +508,8 @@ class Studio(QWidget):
             except OSError as e:self.record();self.note.setText(str(e))
         self.total+=1
         if t=='hello' and self.link and trusted(m):
+            self.desktop.multi='panel22' in m.get('caps',[])
+            if self.desktop.multi:self.desktop.kind.setCurrentIndex(6)
             self.desktop.color='lcd21' in m.get('caps',[])
             self.desktop.support='lcd20' in m.get('caps',[])
             self.firmware=m['fw'];self.fast=False;self.ready=True;self.status.setText(m['fw']);self.mode='usb';self.bridge.refresh()
@@ -622,7 +647,22 @@ class Studio(QWidget):
                         self.chart.overlay=volts(self.ref)
                         info[3]='СКО разности';vals[3]=f'{np.sqrt(np.mean((y-self.chart.overlay)**2)):.5g} В'
                     else:foot='Эталон • несовместимая развёртка или связь'
-                self.chart.data(x,y,'мкс','В',mint)
+                color=mint
+                if not self.over.isChecked():
+                    mode=self.inputMode.currentIndex()
+                    prior=getattr(self,'analysisCache',None)
+                    if prior is None or prior[0] is not m or prior[1:3]!=(mode,self.background):
+                        self.analysisCache=(m,mode,self.background,inspect_input(m,self.background,mode==2))
+                    hint,filtered=self.analysisCache[3]
+                    label='RAW'
+                    if hint['pickup_possible']:
+                        color='#72baa9'
+                        label=f"Возможна наводка {hint['line_hz']} Гц • "+('фон совпал' if hint['background_match'] else 'проверьте щуп')
+                    if mode:
+                        self.chart.overlay=filtered
+                        label+=' • золото — '+('без фона' if mode==2 and hint['background_match'] else 'сглаживание')
+                    self.inputInfo.setText(label)
+                self.chart.data(x,y,'мкс','В',color)
                 self.exportdata=('time_us,voltage_V',x,y)
             else:
                 z=20*np.log10(np.maximum(a,1e-6))

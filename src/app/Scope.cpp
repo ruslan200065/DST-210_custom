@@ -10,6 +10,7 @@
 #include "Link.h"
 #include "Pins.h"
 #include "Theme.h"
+#include "Desktop22.h"
 
 #define REG(a) (*(volatile uint32_t *)(a))
 
@@ -420,21 +421,9 @@ static void offer() { g_capId++; g_fresh = false; announce(); }
 bool active() { return g_on; }
 const char* runState() { return g_state == STOPPED ? "stop" : g_state == SINGLE ? "single" : "run"; }
 
-static Screen20::Frame desktop;
-static bool lcdCommand(const char* line){
-    int index=Link::fieldNum(line,"p",-1);
-    if(index==21){desktop.next=0;desktop.ready=desktop.valid=false;desktop.dirty=0;desktop.last=millis()-4000u;return true;}
-    if(g_state!=RUNNING || Lab::active() || g_ap!=A_OFF)return false;
-    int32_t id=Link::fieldNum(line,"f",0);
-    if(index==20 || index==46)return desktop.commit(id,Link::fieldNum(line,"crc",-1),millis(),index==46);
-    if(index>=46)return false;
-    char data[130];
-    return Link::field(line,"d",data,sizeof data) && desktop.part(id,index>=22?index-22:index,data,index>=22);
-}
-
 bool command(const char* what, const char* line) {
     if(g_on && Link::fast()){
-        if(!strcmp(what,"lcd"))return lcdCommand(line);
+        if(!strcmp(what,"lcd"))return g_state==RUNNING && !Lab::active() && g_ap==A_OFF && PC22::lcdCommand(line);
         if(!strcmp(what,"ctl"))return control18(line);
         if(!strcmp(what,"keep"))return Lab::renew();
         if(!strcmp(what,"out")){
@@ -961,7 +950,7 @@ void begin(Lcd& tft) {
 }
 
 void end() {
-    desktop.reset();
+    PC22::buffer().reset();
     Lab::release();rxPull=false;normal18=manual18=refresh18=false;
     stopConverter();
     EXTI->IMR &= ~1u;
@@ -1020,56 +1009,10 @@ static bool control18(const char* line){
 }
 
 static bool paintDesktop(Lcd& tft,bool& redraw){
-    if(!Link::fast() || g_state!=RUNNING || Lab::active() || g_ap!=A_OFF || millis()-desktop.last>3000){
-        if(desktop.visible){
-            tft.fillRect(0,0,320,224,TH.bg);
-            g_barOn=g_footOn=g_lineOn=g_zeroOn=false;g_lyWas=-1;redraw=true;
-        }
-        desktop.visible=false;
-        if(!Link::fast() || g_state!=RUNNING || Lab::active() || g_ap!=A_OFF)desktop.reset();
-        return false;
-    }
-    if(desktop.ready){
-        uint16_t col[192];
-        if(!desktop.visible){
-            tft.fillRect(0,0,320,224,TH.bg);
-            tft.setTextSize(1);tft.setTextColor(TH.barHi,TH.bg);
-            tft.setCursor(9,4);tft.print("RusXray   /   PC                       USB   RUN");
-            tft.setCursor(9,212);tft.print("RUN   STOP                              OK   MENU");
-        }
-        if(desktop.color){
-            // Merge consecutive tiles in each half to reduce LCD window changes.
-            for(int side=0;side<2;side++){
-                for(int row=0;row<12;){
-                    if(!(desktop.dirty&(1u<<(row*2+side)))){row++;continue;}
-                    int first=row;
-                    while(row<12 && (desktop.dirty&(1u<<(row*2+side))))row++;
-                    for(int x=0;x<80;x++){
-                        int n=0;
-                        for(int r=first;r<row;r++){
-                            const uint8_t* tile=desktop.bits+(2*r+side)*96;
-                            uint16_t ink=Screen20::Frame::ink(tile[80+x/5]);
-                            for(int y=0;y<8;y++){
-                                col[n]=col[n+1]=(tile[10*y+x/8]&(128>>(x&7)))?ink:0x0883;
-                                n+=2;
-                            }
-                        }
-                        int u=side*160+x*2,v=16+first*16;
-                        tft.pushColumn(u,v,n,col);tft.pushColumn(u+1,v,n,col);
-                    }
-                }
-            }
-            desktop.dirty=0;
-        }else for(int x=0;x<160;x++){
-            for(int y=0;y<96;y++){
-                uint16_t ink=y<17?TH.barHi:y<42?TH.text:y<81?TH.trace:TH.mark;
-                col[y*2]=col[y*2+1]=(desktop.bits[y*20+x/8]&(128>>(x&7)))?ink:TH.bg;
-            }
-            tft.pushColumn(2*x,16,192,col);tft.pushColumn(2*x+1,16,192,col);
-        }
-        desktop.ready=false;desktop.visible=true;
-    }
-    return desktop.visible;
+    bool restore=false;
+    bool on=PC22::paintDesktop(tft,restore,g_state==RUNNING && !Lab::active() && g_ap==A_OFF);
+    if(restore){g_barOn=g_footOn=g_lineOn=g_zeroOn=false;g_lyWas=-1;redraw=true;}
+    return on;
 }
 
 void poll(Lcd& tft, uint8_t ok) {

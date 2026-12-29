@@ -181,4 +181,5 @@ void poll(Lcd& t){
     }
     if(dirty||(!paused&&now-lastDraw>=180))draw(t);
 }
+void restorePC(Lcd& t){dirty=true;draw(t);}
 }

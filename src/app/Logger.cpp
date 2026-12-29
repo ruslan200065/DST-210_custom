@@ -628,4 +628,5 @@ uint8_t poll(Lcd& tft) {
     return STAY;
 }
 
+void restorePC(Lcd& t){bar(t);draw(t,millis());}
 }  // namespace Logger

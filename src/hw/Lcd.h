@@ -59,7 +59,7 @@ public:
         return 1;
     }
     void rxTitle(const char*,int width);
-    bool rxDirty=true;
+    bool rxDirty=true,pcMute=false;
     void rxBar(const char*,bool,bool);
     Lcd() : Adafruit_GFX(320, 240) {}
     // `stage`, when given, is called with 2..10 as begin() goes, for a probe

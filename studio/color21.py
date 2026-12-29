@@ -15,12 +15,12 @@ def ink(b,values,clip,result):
         name={'probe':'yellow','text':'ice','scope':'mint','trend':'blue','fft':'violet',
               'value':{'vpp':'yellow','mean':'cyan','rms':'white','peak':'pink','ac':'orange',
                        'min':'silver','max':'lime'}.get(key,'white')}.get(k,'silver')
-        if k=='bar':
+        if k in ('bar','led','ring','dial') and key in values:
             t=(values[key]-b['low'])/(b['high']-b['low'])
             name='red' if t<0 or t>1 else 'yellow' if t<=.1 or t>=.9 else 'green'
         if k=='result' and result:
             name={'pass':'green','mixed':'yellow','fail':'red','skipped':'steel'}[result['result']]
-    if clip and k in ('bar','value'):name='red'
+    if clip and k in ('bar','value','seven','dial','ring','led'):name='red'
     return NAMES.index(name)
 
 def encode21(img,inks=None):

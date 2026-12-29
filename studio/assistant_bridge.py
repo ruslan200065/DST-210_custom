@@ -234,7 +234,7 @@ class Bridge(QDialog):
         p=self.pending
         if not p:return
         if t=='state' and p['tool']=='set_mode':
-            if (m.get('view')=='scope' and p['target']=='scope') or (m.get('app')==p['target'] and m.get('view')!='scope'):
+            if (m.get('view')=='scope' and p['target']=='scope') or (m.get('app')=={'fault':'faults'}.get(p['target'],p['target']) and m.get('view')!='scope'):
                 p['result']=dict(state=m)
         if m.get('id')==p['id']:
             if t=='ack':p['ack']=bool(m.get('ok'))
@@ -318,6 +318,19 @@ class Bridge(QDialog):
             raise ValueError('Подтвердите или пропустите шаг проверки в Studio')
         if w.board.busy() and tool in (*WRITE,'fetch_stopped','device_screen','scope_settings'):
             raise ValueError('Дождитесь окончания замера')
+        if tool=='input_analysis':
+            from smart22 import inspect_input
+            fid=a.get('frame_id') or self.last_id
+            if fid not in self.frames:raise ValueError('Кадр недоступен')
+            ts,m=self.frames[fid]
+            return dict(frame_id=fid,age_s=self.age(ts),**inspect_input(m,w.background)[0])
+        if tool=='panel_data':return w.desktop.live.info()
+        if tool=='display_auto':
+            w.desktop.check_remote()
+            if not w.desktop.multi:raise ValueError('Нужна прошивка 2.2')
+            w.desktop.kind.setCurrentIndex(6)
+            w.desktop.refresh()
+            return w.desktop.layout_data()
         if tool=='display_preview':
             img,src=w.desktop.preview_data(a['widgets'])
             return dict(png=png(img.scaled(480,288)),size=[480,288],published=False,preview_source=src)
@@ -326,7 +339,7 @@ class Bridge(QDialog):
         if tool=='display_layout':return w.desktop.apply_ai(**a)
         if tool=='status':
             if self.last_id:self.scope(self.last_id)
-            return dict(studio='1.8',lcd_color=w.desktop.color,lcd_tiles=getattr(getattr(w.link,'lcd',None),'tiles',0),lcd_supported=w.desktop.support,lcd_enabled=w.desktop.enabled.isChecked(),
+            return dict(studio='2.0',panel22=w.desktop.multi,lcd_color=w.desktop.color,lcd_tiles=getattr(getattr(w.link,'lcd',None),'tiles',0),lcd_supported=w.desktop.support,lcd_enabled=w.desktop.enabled.isChecked(),
                         lcd_frames=w.link.lcd.completed if w.link else 0,lcd_failed=w.link.lcd.failed if w.link else 0,
                         lcd_layout=w.desktop.layout_data(),board_session=w.board.j.info['session'] if w.board.j and w.board.owner==self.session else None,
                         firmware=w.firmware if w.ready else None,control=self.control.isChecked(),

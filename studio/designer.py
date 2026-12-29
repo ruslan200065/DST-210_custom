@@ -137,9 +137,9 @@ class Editor(QDialog):
 
     def fields(self):
         k=self.inputs['kind'].currentData()
-        for key in ('low','high'):self.inputs[key].setEnabled(k=='bar')
-        self.inputs['metric'].setEnabled(k in ('bar','trend','value'))
-        self.inputs['text'].setEnabled(k in ('text','probe','bar','value'))
+        for key in ('low','high'):self.inputs[key].setEnabled(k in ('dial','ring','led','bar'))
+        self.inputs['metric'].setEnabled(k in ('bar','trend','value','seven','dial','ring','led','scroll'))
+        self.inputs['text'].setEnabled(k in ('text','probe','bar','value','seven','notice','component'))
         self.inputs['text'].setPlaceholderText('Пусто = из шага проверки' if k=='probe' else 'Подпись')
 
     def status(self,text,error=False):

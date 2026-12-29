@@ -15,6 +15,10 @@ python test_ctl.py
 if ($LASTEXITCODE) {exit 1}
 python test_designer.py
 if ($LASTEXITCODE) {exit 1}
+python test_keys22.py
+if ($LASTEXITCODE) {exit 1}
+python test_panel22.py
+if ($LASTEXITCODE) {exit 1}
 python test_scale171.py
 if ($LASTEXITCODE) {exit 1}
 python test_color21.py
@@ -23,7 +27,7 @@ python test_board.py
 if ($LASTEXITCODE) {exit 1}
 python test_mcp.py
 if ($LASTEXITCODE) {exit 1}
-python -m PyInstaller --noconfirm --windowed --onefile --name RusXrayStudio18 --add-binary "rx19.dll;." --exclude-module scipy --exclude-module matplotlib --exclude-module pandas --exclude-module IPython --exclude-module PyQt5 --exclude-module OpenGL --exclude-module numba studio.py
+python -m PyInstaller --noconfirm --windowed --onefile --name RusXrayStudio20 --add-binary "rx19.dll;." --exclude-module scipy --exclude-module matplotlib --exclude-module pandas --exclude-module IPython --exclude-module PyQt5 --exclude-module OpenGL --exclude-module numba studio.py
 if ($LASTEXITCODE) {exit 1}
 python -m PyInstaller --noconfirm --onefile --console --name RusXrayMCP --collect-data mcp --copy-metadata mcp rusxray_mcp.py
 if ($LASTEXITCODE) {exit 1}

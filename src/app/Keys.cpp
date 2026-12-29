@@ -41,6 +41,7 @@ void inject(uint8_t k, uint16_t ms) {
     if (k < COUNT) g_injUntil[k] = (millis() + ms) | 1;
 }
 
+bool physical(uint8_t k){return k<COUNT && !Pins::read(PIN[k]);}
 bool down(uint8_t k) {
     if (k >= COUNT) return false;
     if (g_injUntil[k]) {

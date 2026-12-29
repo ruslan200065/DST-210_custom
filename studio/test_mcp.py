@@ -65,6 +65,7 @@ async def run(root):
             x=await call('read_scope')
             assert x['peak_hz']==1000 and not x['clipped']
             fid=x['frame_id']
+            assert (await call('input_analysis',frame_id=fid))['raw_preserved']
             for i in range(25,150):w.accept(time.time(),next(demo(i)))
             for k in ['scope','fft']:
                 assert (await call('graph',image=True,kind=k,frame_id=fid))['frame_id']==fid
@@ -84,7 +85,7 @@ async def run(root):
             w.reset()
             w.link=Link('TEST')
             def msg(t,**kw):w.accept(time.time(),dict(t=t,**kw))
-            msg('hello',proto=1,dev='DST-210',fw='RusXray 2.1b1',caps=['ctl18','rx17','lcd20','lcd21'])
+            msg('hello',proto=1,dev='DST-210',fw='RusXray 2.2b1',caps=['ctl18','rx17','lcd20','lcd21','panel22'])
             q=w.link.tx
             msg('ack',id=q.get_nowait()['id'],ok=True)
             assert q.get_nowait()['do']=='get'
@@ -126,6 +127,12 @@ async def run(root):
             assert state['lcd_color'] and state['lcd_layout']['widgets'][0]['color']=='orange'
             await call('display_build',widgets=[dict(widgets[0],color='invalid')],fail=True)
             assert (await call('display_undo'))['layout']=='fft'
+            assert (await call('display_auto'))['layout']=='auto'
+            msg('state',app='dmm',panel=8)
+            msg('meter',pos=2,unit='V',count=3300,num=True,dp=3,ac='DC')
+            assert (await call('panel_data'))['telemetry']['count']==3300
+            await call('display_preview',image=True,widgets=[dict(kind='seven',x=0,y=0,w=16,h=5,metric='reading')])
+            msg('state',app='logger',view='scope',panel=9,run='run')
             w.desktop.enabled.setChecked(False)
             ctl=dict(tb=6,r=6,dc=1,man=0,level=128,norm=0,fall=0,trail=1,a=75,b=225,cur=1,zero=2048,run='run')
             for tool,args in [('scope_settings',{}),('configure_scope',dict(time_us_div=200,range_index=7,threshold=144)),('scope_action',dict(action='stop'))]:
@@ -169,7 +176,22 @@ async def run(root):
             await call('board_step',fail=True,**common)
             await call('board_finish',session=sid,after_step=0,hypotheses=[],fail=True)
             async def begin_step(mode):
-                wizard.confirm.click()
+                if mode=='dmm' and wizard.j.stage=='waiting':
+                    msg('state',app='dmm',panel=8)
+                    d=w.desktop
+                    d.enabled.setChecked(True)
+                    d.confirmKey.setChecked(True)
+                    d.refresh()
+                    k=d.ticket
+                    assert k>0
+                    msg('panelkey',k=k+1,a=8)
+                    msg('panelkey',k=k,a=9)
+                    assert q.empty()
+                    msg('panelkey',k=k,a=8)
+                    msg('panelkey',k=k,a=8)
+                    assert q.qsize()==1
+                    d.enabled.setChecked(False)
+                else:wizard.confirm.click()
                 req=q.get_nowait()
                 assert req['do']=='app' and req['to']==mode
                 msg('ack',id=req['id']+99,ok=True)
@@ -240,7 +262,7 @@ async def run(root):
             w.end()
             await call('status',fail=True)
             assert not b.control.isChecked()
-            print('PASS guided inspection and 20 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
+            print('PASS guided inspection and 23 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
     finally:
         w.link=None
         w.close()

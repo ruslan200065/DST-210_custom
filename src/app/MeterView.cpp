@@ -369,5 +369,9 @@ uint8_t poll(Lcd& tft) {
     return STAY;
 }
 
+void restorePC(Lcd& t){
+    g_main[0]=g_unit[0]=g_sec[0]=1;g_scaleOf=-1;
+    status(t);footer(t);show(t,true);
+}
 }  // namespace MeterView
 #endif

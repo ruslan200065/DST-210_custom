@@ -150,6 +150,7 @@ void Lcd::window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
 }
 
 void Lcd::drawPixel(int16_t x, int16_t y, uint16_t c) {
+    if(pcMute)return;
     if (x < 0 || y < 0 || x >= 320 || y >= 240) return;
     if(y>=225)rxDirty=true;
     window(x, y, x, y);
@@ -157,6 +158,7 @@ void Lcd::drawPixel(int16_t x, int16_t y, uint16_t c) {
 }
 
 void Lcd::fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t c) {
+    if(pcMute)return;
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
     if (x + w > 320) w = 320 - x;
@@ -168,6 +170,7 @@ void Lcd::fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t c) {
 }
 
 void Lcd::pushColumn(int16_t x, int16_t y, int16_t h, const uint16_t* px) {
+    if(pcMute)return;
     if (x < 0 || x >= 320 || y < 0 || h <= 0 || y + h > 240) return;
     if(y+h>225)rxDirty=true;
     window(x, y, x, y + h - 1);

@@ -6,12 +6,12 @@
 
 ### Кастомная прошивка для FNIRSI DST-210
 
-![RusXray 2.1 beta 1](https://img.shields.io/badge/firmware-2.1_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 2.2 beta 1](https://img.shields.io/badge/firmware-2.2_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Скачать прошивку · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.1.0-beta.1/DST210_V0.2.0_RusXray_2.1b1.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.1.0-beta.1)
+**[Скачать прошивку · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.1/DST210_V0.2.0_RusXray_2.2b1.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.1)
 
 </div>
 
@@ -31,7 +31,7 @@
 ## Установка и первый запуск
 
 1. Отсоедините щупы. Подключите выключенный прибор к ПК с Windows кабелем USB для передачи данных. Зажмите **MODE** и включите прибор.
-2. Скопируйте **DST210_V0.2.0_RusXray_2.1b1.bin** в папку **Upgrade file** на диске **DST-210**. Дождитесь выключения прибора.
+2. Скопируйте **DST210_V0.2.0_RusXray_2.2b1.bin** в папку **Upgrade file** на диске **DST-210**. Дождитесь выключения прибора.
 3. Отключите USB. Зажмите **RUN** и включите прибор. В меню **MODE** листает страницы, стрелки выбирают плитку, **OK** открывает её, **AUTO** показывает подсказки.
 
 [Руководство по режимам, кнопкам и откату](docs/GUIDE.ru.md)
@@ -40,13 +40,14 @@
 
 ### Экран с ПК через USB
 
-Откройте осциллограф в RUN и выберите **ПК → экран** в Studio 1.8. ПК получает отсчёты, рассчитывает метрики и рисует изображение. DST-210 показывает его на своём дисплее. Можно выбрать осциллограмму, FFT, тренд, крупные цифры или собственный рисунок. [Как включить и дать управление ИИ](docs/MCP.ru.md#lcd20).
+**Новое в 2.2** · Откройте **ПК → экран → Авто** в Studio 2.0. При переключении режима меняются показания и графики. Короткое нажатие **OK** листает страницы с кнопкой, **MODE** возвращает локальное управление. Как и прежде, прибор работает автономно без Studio.
 
-**Новое в 2.1** · В конструкторе выбирайте цвет каждого блока из 16 оттенков. Шкала показывает приближение к границе допуска жёлтым, выход за неё красным. По USB обновляются только изменившиеся участки. На иллюстрациях используются демонстрационные данные.
-
-| Сигнал и размах | Подсказка, допуски и FFT |
+| Мультиметр | Питание |
 | :---: | :---: |
-| ![RX](docs/images/signal21.png) | ![FFT](docs/images/limits21.png) |
+| ![DMM](docs/images/panel8.png) | ![DC](docs/images/panel28.png) |
+| ![RC](docs/images/panel23.png) | ![CAN](docs/images/panel32.png) |
+
+Предпросмотры сделаны на тестовых данных. В осциллографе исходная кривая, измерения, FFT и CSV сохраняются при включении фильтра. [Как сравнить сигнал с фоном и настроить подтверждение на приборе](docs/MCP.ru.md#panel22).
 
 ### Прочитать CAN и другие сигналы без компьютера
 
@@ -92,11 +93,11 @@
 
 ## Дополнение для Windows
 
-**RusXray Studio 1.8** добавляет пульт по USB, длительную запись, сравнение с эталоном и экспорт. Для установки прошивки и автономной работы программа не нужна.
+**RusXray Studio 2.0** добавляет пульт по USB, длительную запись, сравнение с эталоном и экспорт. Для установки прошивки и автономной работы программа не нужна.
 
 [Руководство и скриншоты Studio](studio/README.ru.md) · [USB](docs/USB.md)
 
-**[Studio 1.8 и MCP для Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.1.0-beta.1/RusXrayStudio18-MCP-win64.zip)** · [Как подключить ИИ-агента](docs/MCP.ru.md)
+**[Studio 2.0 и MCP для Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.1/RusXrayStudio20-MCP-win64.zip)** · [Как подключить ИИ-агента](docs/MCP.ru.md)
 
 С разрешения оператора агент может переключить режим, настроить осциллограф, прочитать мультиметр и сопоставить осциллограмму со спектром одного кадра.
 

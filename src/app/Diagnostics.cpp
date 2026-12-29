@@ -378,4 +378,22 @@ void leave(){
  Frontend::setRange(prior);Frontend::setCouplingDC(oldDC);
  Link::liveScreen(false);page=0;
 }
+void restorePC(Lcd& t){
+ lastHeader=-1;wasRecording=false;dirty=true;
+ if(page==28){memset(power().cells,0,sizeof(power().cells));paintPower(t);}
+ else paintRec(t);
+}
+void reportPC(){
+ char b[240];
+ if(page==28){
+  auto& v=power();
+  snprintf(b,sizeof b,"{\"t\":\"panel\",\"mode\":\"power\",\"run\":%d,\"dc\":%d,\"pp\":%d,\"rms\":%d,\"limit\":%d,\"target\":%d,\"tol\":%d,\"clip\":%d}",
+    run,meter(),v.have?v.ripple.pp:-1,v.have?v.ripple.rms:-1,limitPP,rails[target],margins[tol],v.have&&v.ripple.clip);
+ }else{
+  Event e{};if(history.used)e=history.at(0);
+  snprintf(b,sizeof b,"{\"t\":\"panel\",\"mode\":\"events\",\"run\":%d,\"count\":%u,\"kind\":%d,\"value\":%ld,\"stamp\":%lu,\"dc\":%d}",
+   run,history.total,e.kind,long(e.value),(unsigned long)e.stamp,meter());
+ }
+ Link::send(b);
+}
 }

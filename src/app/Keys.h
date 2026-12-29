@@ -69,6 +69,7 @@ uint8_t press(uint8_t k);
 // down for ms, as if held on the case, so every screen sees it the way it sees
 // a finger. The power key from USB is only its short press (RELEARN): the
 // power-off reads the pin itself, so it stays on the case.
+bool physical(uint8_t k);
 void inject(uint8_t k, uint16_t ms);
 
 }

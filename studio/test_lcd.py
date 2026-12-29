@@ -45,8 +45,7 @@ struct Lcd{
 namespace Link {
 bool fast(){return true;}
 ''' + link[link.index('static const char* find('):link.index('#ifdef LINK_UART3',link.index('static const char* find('))]+'}\n'
-code+=scope[scope.index('static Screen20::Frame'):scope.index('bool command(const char* what')]
-code+=scope[scope.index('static bool paintDesktop('):scope.index('void poll(Lcd& tft, uint8_t ok)')]
+code+='#include "Desktop22.h"\nusing namespace PC22;\n'
 code+=r'''
 int main(){
     char s[200];Lcd t;bool redraw=false;

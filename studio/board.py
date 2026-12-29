@@ -141,7 +141,7 @@ class Journal:
     def report(self):
         i=self.info
         src='ДЕМО • СИНТЕТИЧЕСКИЕ ДАННЫЕ' if i['source']=='demo' else f"USB • {i['firmware']}"
-        header=['RusXray Studio 1.5   /   Проверка платы',src,STAGE[self.stage],self.note,
+        header=['RusXray Studio 2.0   /   Проверка платы',src,STAGE[self.stage],self.note,
                f"{i['board']}  •  {i['symptom']}",f"Общая точка — {i['ground']}",
                i['started']+'  →  '+i.get('finished','…'),'']
         lines=['ИЗМЕРЕНИЯ']

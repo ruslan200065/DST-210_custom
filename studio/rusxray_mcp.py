@@ -22,7 +22,7 @@ server = FastMCP('RusXray Studio', log_level='WARNING', instructions=(
     'Only change modes or settings with user permission. No output generation. '
     'For guided board diagnostics use board_start then board_step one point at a time. '
     'Get the schematic, labelled test points, tolerances and confirmed common ground from the operator. '
-    'Never invent pins. Explain black and red probe locations, then wait for the user to confirm in Studio. '
+    'Never invent pins. Explain black and red probe locations, then wait for the user to confirm locally in Studio or via an explicitly enabled physical OK on the meter. '
     'Use board_status after operator feedback. Replan based on the readings. '
     'Finish with board_finish citing measured steps for each hypothesis.'))
 read = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -32,7 +32,7 @@ def request(tool, **args):
     try:
         name = endpoint().read_text(encoding='ascii')
     except OSError:
-        raise ValueError('Откройте Studio 1.8, выберите источник и включите ИИ · MCP.') from None
+        raise ValueError('Откройте Studio 2.0, выберите источник и включите ИИ · MCP.') from None
     if not re.fullmatch(r'RusXray-[0-9a-f]{48}', name):
         raise ValueError('Недействительная сессия Studio')
     pipe = QLocalSocket()
@@ -111,8 +111,8 @@ def fetch_stopped() -> dict:
     return request('fetch_stopped')
 
 @server.tool(annotations=control)
-def set_mode(mode: Literal['scope','dmm','insp','tester','menu','logger','power','fault','events','fft','can','decode']) -> dict:
-    """Switch device app after local control authorization. Can discard unsaved capture. Use scope for computer FFT, fft for device display, dmm for the existing physical meter setting."""
+def set_mode(mode: Literal['scope','dmm','insp','tester','menu','logger','power','fault','events','fft','can','decode','capstep','rctest']) -> dict:
+    """Switch device app after local control authorization. Can discard unsaved capture. Generator is display-only, selected locally. RC excitation starts on the instrument only. Use scope for computer FFT, fft for device display, dmm for the existing physical meter setting."""
     return request('set_mode',mode=mode)
 
 @server.tool(annotations=control)
@@ -145,7 +145,7 @@ def board_step(session: str, after_step: int, point: str, reason: str,
                metric: Literal['dc_v','mean_v','ripple_vpp','amplitude_vpp','peak_hz'],
                low: float,high: float,reference: int=0,delta_min: float|None=None,
                delta_max: float|None=None,time_us_div: int=100,range_index: int=7) -> dict:
-    """Propose one labelled probe point with rationale and absolute limits in V or Hz. after_step=len(history). dc_v uses DMM V DC, ripple_vpp AC scope, others DC scope x1. Optional reference is a measured step number with same metric, delta=current-reference. Operator must click locally. No remote confirmation."""
+    """Propose one labelled probe point with rationale and absolute limits in V or Hz. after_step=len(history). dc_v uses DMM V DC, ripple_vpp AC scope, others DC scope x1. Optional reference is a measured step number with same metric, delta=current-reference. Operator confirms locally in Studio or via an enabled physical OK for the displayed step. No remote confirmation."""
     return request('board_step',**locals())
 
 @server.tool(annotations=read)
@@ -163,36 +163,51 @@ Metric = Literal['vpp','rms','mean','ac','peak','min','max']
 
 @server.tool(annotations=control)
 def display_layout(layout: Literal['scope','fft','trend','cards'],primary: Metric,secondary: Metric,title: str='') -> dict:
-    """Compose the PC-rendered DST-210 screen. Requires scope RUN, local LCD opt-in and MCP control. Choose two live scope metrics and optional 24-character title. Check lcd_frames increases via status. No arbitrary commands or file access."""
+    """Compose the PC-rendered DST-210 screen. Requires local LCD opt-in and MCP control. Choose two live scope metrics and optional 24-character title. Check lcd_frames increases via status. No arbitrary commands or file access."""
     return request('display_layout',layout=layout,primary=primary,secondary=secondary,title=title)
 
 class Widget(BaseModel):
     model_config = dict(extra='forbid')
-    kind: Literal['text','value','scope','fft','trend','bar','probe','result']
+    kind: Literal['text','value','scope','fft','trend','bar','probe','result','dial','ring','led','table','waterfall','component','button','seven','notice','scroll']
     x: int
     y: int
     w: int
     h: int
     text: str=''
     color: Literal['auto','white','mint','cyan','blue','indigo','violet','pink','red','orange','yellow','lime','green','silver','steel','sand','ice']='auto'
-    metric: Metric='vpp'
+    metric: Literal['vpp','rms','mean','ac','peak','min','max','reading']='vpp'
     low: float=0
     high: float=5
 
 @server.tool(annotations=read,structured_output=False)
 def display_preview(widgets: list[Widget]):
-    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Use color per widget with lcd_color support. Auto bar is green inside, yellow near bounds (10%), red outside; result follows board status. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
+    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Use color per widget with lcd_color support. Auto bar is green inside, yellow near bounds (10%), red outside; result follows board status. Use reading for current mode. Extra widgets dial/ring/led (low/high), seven, table, waterfall, component (R/C/RC), button (local page only), notice, scroll. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
     return image_result(request('display_preview',widgets=[b.model_dump(exclude_defaults=True) for b in widgets]))
 
 @server.tool(annotations=control)
 def display_build(widgets: list[Widget]) -> dict:
-    """Apply validated display_preview widgets atomically. Requires local screen opt-in and MCP control. Check status and device_screen for delivery. Scope RUN only. No probe confirmation, mode change or signal generation."""
+    """Apply validated display_preview widgets atomically. Requires local screen opt-in and MCP control. Check status and device_screen for delivery. Use panel_data for current mode. No probe confirmation, mode change or signal generation."""
     return request('display_build',widgets=[b.model_dump(exclude_defaults=True) for b in widgets])
 
 @server.tool(annotations=control)
 def display_undo() -> dict:
     """Restore the dashboard before the latest composition, subject to local permissions."""
     return request('display_undo')
+
+@server.tool(annotations=read)
+def input_analysis(frame_id: str='') -> dict:
+    """Check RAW scope frame for possible pickup, harmonics and background match. Never establishes probe disconnection."""
+    return request('input_analysis',frame_id=frame_id)
+
+@server.tool(annotations=read)
+def panel_data() -> dict:
+    """Read the current mode, display telemetry, age and page. Generator values are settings. Stale data is not evidence."""
+    return request('panel_data')
+
+@server.tool(annotations=control)
+def display_auto() -> dict:
+    """Follow current instrument mode with automatic LCD pages. Requires local screen and control opt-in. Does not select a mode or enable output."""
+    return request('display_auto')
 
 if __name__ == '__main__':
     qt = QCoreApplication([])

@@ -1,4 +1,5 @@
 #include "Transient.h"
+#include "Link.h"
 #include "Gen.h"
 #include "Config.h"
 #include "Frontend.h"
@@ -147,5 +148,15 @@ void poll(Lcd& t){
   else nf=tau[0]*1000.f/resistors[indexR];
  }
  paint(t);
+}
+bool measuring(){return busy;}
+void restorePC(Lcd& t){paint(t);}
+void reportPC(){
+ bool ok=!blocked&&!busy&&!error&&step==2&&(!pairMode||solved);
+ char b[480];
+ int n=snprintf(b,sizeof b,"{\"t\":\"panel\",\"mode\":\"rc\",\"busy\":%d,\"step\":%d,\"error\":%d,\"ok\":%d,\"nf100\":%ld,\"ohm\":%ld,\"us\":%ld,\"trace\":\"",
+ busy,step,blocked||error!=nullptr,ok,ok?lroundf(nf*100.f):0L,ok?(pairMode?lroundf(ohm):long(resistors[indexR])):0L,ok?lroundf(tau[pairMode?1:0]):0L);
+ if(ok)for(auto x:trace){const char* h="0123456789ABCDEF";b[n++]=h[x>>4];b[n++]=h[x&15];}
+ strcpy(b+n,"\"}");Link::send(b);
 }
 }

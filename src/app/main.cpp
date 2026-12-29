@@ -74,6 +74,17 @@
 #endif
 
 #include "RxNav.h"
+#include "Desktop22.h"
+namespace Lab {void reportPC();void restorePC(Lcd&);}
+namespace Diagnostics {void reportPC();void restorePC(Lcd&);}
+namespace Transient {bool measuring();void reportPC();void restorePC(Lcd&);}
+namespace Bus19 {void restorePC(Lcd&);}
+namespace MeterView {void restorePC(Lcd&);}
+namespace Logger {void restorePC(Lcd&);}
+static bool pcLocal=false;
+static bool pcMode(int a){
+ return a==1||a==6||a==8||a==9||(a>=22&&a<=25)||a==28||a==29||(a>=31&&a<=33);
+}
 Lcd tft;
 namespace Diagnostics {void enter(Lcd&,int);void leave();void poll(Lcd&);bool recording();}
 namespace Bus19 {void enter(Lcd&,int);void leave();void poll(Lcd&);}
@@ -974,6 +985,7 @@ static void leaveApp(uint8_t a, uint8_t to) {
 }
 
 static void enterApp(uint8_t a) {
+    tft.pcMute=false;PC22::buffer().reset();PC22::token()=0;pcLocal=false;
     RX::init(a);Keys::route(-1,0);
     app = a;
     if(a==32||a==33){Bus19::enter(tft,a);return;}
@@ -1045,7 +1057,7 @@ static void stateJson(char* buf, uint16_t size) {
     static const char* const APP[] = { "menu", "tester", "?", "sender", "settings", "insp", "logger", "?", "dmm", "logger", "resistor", "ohm", "divider", "led", "rail", "rc", "lc", "parallel", "pwm", "cap", "watch", "response","capstep","rctest","generator","fft","?","?","power","faults","?","events","can","decode" };
     static const char* const VIEW[] = { "prot", "hex", "chars", "large", "teach", "health" };
     Link::Json j(buf, size);
-    j.str("t", "state").str("app", app < 34 ? APP[app] : "?");
+    j.str("t", "state").num("panel",app).str("app", app < 34 ? APP[app] : "?");
 #ifdef SCOPE_VIEW
     if (app == APP_SCOPE) j.str("view", "scope").str("run", Scope::runState());
 #endif
@@ -1082,7 +1094,7 @@ static bool switchApp(const char* line) {
     char to[8] = "";
     Link::field(line, "to", to, sizeof(to));
     uint8_t want = !strcmp(to, "insp") ? APP_INSP : !strcmp(to, "tester") ? APP_TESTER
-                 : !strcmp(to,"can") ? 32 : !strcmp(to,"decode") ? 33 : !strcmp(to,"set") ? APP_SET : !strcmp(to,"fft") ? 25 : !strcmp(to,"gen") ? 24 : !strcmp(to,"power") ? 28 : !strcmp(to,"fault") ? 29 : !strcmp(to,"events") ? 31 : !strcmp(to, "menu") ? APP_MENU : !strcmp(to, "logger") ? APP_LOG
+                 : !strcmp(to,"capstep") ? 22 : !strcmp(to,"rctest") ? 23 : !strcmp(to,"can") ? 32 : !strcmp(to,"decode") ? 33 : !strcmp(to,"set") ? APP_SET : !strcmp(to,"fft") ? 25 : !strcmp(to,"gen") ? 24 : !strcmp(to,"power") ? 28 : !strcmp(to,"fault") ? 29 : !strcmp(to,"events") ? 31 : !strcmp(to, "menu") ? APP_MENU : !strcmp(to, "logger") ? APP_LOG
 #ifdef DMM_APP
                  : !strcmp(to, "dmm") ? APP_DMM
 #endif
@@ -1103,6 +1115,12 @@ static bool switchApp(const char* line) {
 namespace ScopeProbe { bool command(const char* what, const char* line); }
 #endif
 static bool command(const char* what, const char* line) {
+    if(!strcmp(what,"lcd")){
+        if(Link::fieldNum(line,"p",-1)==21){pcLocal=false;return PC22::lcdCommand(line,app);}
+        if(!pcMode(app)||pcLocal)return false;
+        if((app==22||app==23)&&Transient::measuring())return false;
+        if(app!=APP_SCOPE)return PC22::lcdCommand(line,app);
+    }
 #ifdef SCOPE_PROBE
     if (ScopeProbe::command(what, line)) return true;
 #endif
@@ -1373,6 +1391,76 @@ static void powerOff() {
 }
 #endif
 
+static bool pcRun;
+static bool panelPoll(){
+    pcRun=false;
+    auto& screen=PC22::buffer();
+    if(!Link::fast())pcLocal=false;
+    if(!pcMode(app))return false;
+    static uint32_t last;
+    if(Link::fast() && millis()-last>=250 && Link::room()>600){
+        last=millis();
+        if(app==24)Lab::reportPC();
+        if(app==22||app==23)Transient::reportPC();
+        if(app==28||app==29||app==31)Diagnostics::reportPC();
+    }
+    bool hazard=false;
+#ifdef DMM_APP
+    hazard=(app==APP_DMM||app==APP_LOG||app==28||app==29||app==31)&&Dmm::hazard();
+#endif
+    // Only the physical switch can confirm a displayed step. Ignore injected USB keys.
+    static bool armed,pressed;
+    static uint32_t since;
+    static int ticket,painted;
+    if(painted!=PC22::token()){
+        armed=pressed=false;
+        painted=PC22::token();
+        since=millis();
+    }
+    if(!screen.visible || !Link::fast() || millis()-screen.last>3000){
+        armed=pressed=false;since=millis();
+    }else{
+        bool ok=Keys::physical(Keys::OK);
+        if(!ok){
+            if(pressed && millis()-since>=40 && millis()-since<700 && ticket && ticket==PC22::token()){
+                char b[80];snprintf(b,sizeof b,"{\"t\":\"panelkey\",\"k\":%d,\"a\":%d}",ticket,app);
+                Link::send(b);
+            }
+            if(pressed)since=millis();
+            pressed=false;armed=millis()-since>100;
+        }else if(armed&&!pressed){
+            pressed=true;since=millis();ticket=PC22::token();
+        }
+    }
+    if((screen.ready||screen.visible) && (hazard || Keys::physical(Keys::MODE) || Keys::physical(Keys::RUN))){
+        pcRun=Keys::physical(Keys::RUN) && (app==APP_SCOPE || (app==24&&Lab::active()) ||
+            ((app==22||app==23)&&Transient::measuring()) || ((app==29||app==31)&&Diagnostics::recording()));
+        pcLocal=true;screen.ready=false;screen.last=millis()-4000;
+        Link::send("{\"t\":\"panellocal\"}");
+        Keys::sync();
+    }
+    if(app!=APP_SCOPE){
+        bool restore=false;
+        bool excite=(app==22||app==23)&&Transient::measuring();
+        PC22::paintDesktop(tft,restore,!pcLocal&&!hazard&&!excite,Lab::active()?
+            "RusXray   /   PC       OUT ON           USB":"RusXray   /   PC                        USB");
+        if(restore){
+            tft.setTextWrap(false);
+            if(app==APP_TESTER)redrawAll();
+            if(app==APP_LOG)Logger::restorePC(tft);
+#ifdef DMM_APP
+            if(app==APP_DMM)MeterView::restorePC(tft);
+#endif
+            if(app==24||app==25)Lab::restorePC(tft);
+            if(app==22||app==23)Transient::restorePC(tft);
+            if(app==28||app==29||app==31)Diagnostics::restorePC(tft);
+            if(app==32||app==33)Bus19::restorePC(tft);
+            tft.rxDirty=true;Keys::sync();
+        }
+    }
+    return screen.visible && !pcLocal && Link::fast() && millis()-screen.last<=3000;
+}
+
 void loop() {
     static bool looped = false;
     if (!looped) { looped = true; stage(200); }
@@ -1439,7 +1527,12 @@ void loop() {
     }
 #endif
 
-    if(RX::begin(app)){go(APP_MENU);return;}
+    bool pc=panelPoll();
+    if(pc){
+        Keys::route(-1,Keys::SHORT);
+        tft.pcMute=app!=APP_SCOPE;
+    }else if(RX::begin(app)){go(APP_MENU);return;}
+    if(pcRun)Keys::route(Keys::RUN,Keys::SHORT);
     switch (app) {
         case 32:case 33:Bus19::poll(tft);break;
         case 28:case 29:case 31:Diagnostics::poll(tft);break;
@@ -1541,7 +1634,9 @@ void loop() {
             break;
 #endif
     }
-    RX::finish(tft,app);
+    tft.pcMute=false;
+    if(pc){Keys::route(-1,0);Keys::sync();}
+    else RX::finish(tft,app);
 }
 
 // One turn of the inspector. False: OK was held, back to the menu.

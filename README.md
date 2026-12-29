@@ -6,12 +6,12 @@
 
 ### Custom firmware for the FNIRSI DST-210
 
-![RusXray 2.1 beta 1](https://img.shields.io/badge/firmware-2.1_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 2.2 beta 1](https://img.shields.io/badge/firmware-2.2_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.1.0-beta.1/DST210_V0.2.0_RusXray_2.1b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.1.0-beta.1)
+**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.1/DST210_V0.2.0_RusXray_2.2b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.1)
 
 </div>
 
@@ -31,7 +31,7 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 ## Install and open the menu
 
 1. Disconnect all probes. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while turning it on.
-2. Copy **DST210_V0.2.0_RusXray_2.1b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
+2. Copy **DST210_V0.2.0_RusXray_2.2b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
 3. Disconnect USB. Hold **RUN** while powering on. In the menu, **MODE** changes pages, the arrows select a tile, **OK** opens it and **AUTO** shows hints.
 
 [Read the operating guide and rollback steps](docs/GUIDE.md)
@@ -40,13 +40,14 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 
 ### PC-rendered LCD over USB
 
-Open scope RUN and select **ПК → экран** in Studio 1.8. The PC receives samples, computes metrics and renders an image for the DST-210 LCD. Choose scope, FFT, trend, large numbers or your own artwork. [Setup and AI control](docs/MCP.md#lcd20).
+**New in 2.2** · Select **ПК → экран → Авто** in Studio 2.0. The LCD follows the active measurement mode. Tap **OK** to flip pages when a button is visible. **MODE** restores local control. The meter also works standalone.
 
-**New in 2.1** · Pick one of 16 colors per widget. Automatic limit bars turn yellow near a boundary and red outside the range. USB transfers only changed tiles. Both previews use simulated data.
-
-| Signal and peak-to-peak voltage | Probe hint, limits and FFT |
+| Multimeter | Power |
 | :---: | :---: |
-| ![RX](docs/images/signal21.png) | ![FFT](docs/images/limits21.png) |
+| ![DMM](docs/images/panel8.png) | ![DC](docs/images/panel28.png) |
+| ![RC](docs/images/panel23.png) | ![CAN](docs/images/panel32.png) |
+
+Previews use simulated data. The optional filtering overlay preserves the raw trace, measurements, FFT and CSV. [Compare against pickup and enable physical step confirmation](docs/MCP.md#panel22).
 
 ### Read CAN and other signals on the meter
 
@@ -92,11 +93,11 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 
 ## Optional Windows companion
 
-**RusXray Studio 1.8** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 2.0** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
-**[Studio 1.8 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.1.0-beta.1/RusXrayStudio18-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
+**[Studio 2.0 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.1/RusXrayStudio20-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
 
 With operator permission an agent can select a mode, configure the scope, read the meter and compare a trace with the spectrum of the same capture.
 

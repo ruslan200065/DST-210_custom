@@ -193,6 +193,7 @@ static void spectrum(Lcd& t){
  waiting=false;last=millis();
  bool clip=Acq::lastLo()<=16||Acq::lastHi()>=4064;
  // readyHalf widens into a separate CPU-owned array.
+ if(Link::fast())Link::wave(p,1024,Acq::sampleRate(),"fft","live",false);
  f.transform(p);
  ++drawn;
  uint32_t elapsed=millis()-epoch;
@@ -250,4 +251,15 @@ void leave(){
  run=false;
 }
 void poll(Lcd& t){if(page==24)genPoll(t);else spectrum(t);}
+void restorePC(Lcd& t){
+ if(page==24){if(!blocked)generator(t);}
+ else{heading(t);axes(t);memset(f.prev,255,256);memset(f.cap,255,256);}
+}
+void reportPC(){
+ if(page!=24)return;
+ char b[200];
+ snprintf(b,sizeof b,"{\"t\":\"panel\",\"mode\":\"generator\",\"on\":%d,\"hz\":%d,\"shape\":%d,\"mv\":%d,\"duty\":%d,\"blocked\":%d}",
+ output,output?actual:w.hz,w.shape,w.span,w.duty,blocked);
+ Link::send(b);
+}
 }

@@ -15,7 +15,7 @@ def packets(seq,raw):
         if len(line)>200:raise ValueError('LCD packet')
         yield msg['id'],line
 
-def tiles(seq,raw,base):
+def tiles(seq,raw,base,app=9,token=0):
     """LCD21 commits a CRC over all 24 tiles, including the ones omitted."""
     if len(raw)!=2304:raise ValueError('LCD21 size')
     for i in range(25):
@@ -24,7 +24,7 @@ def tiles(seq,raw,base):
         if i<24 and base is not None and block==base[offset:offset+96]:continue
         msg=dict(t='cmd',id=-(seq*64+22+i),do='lcd',f=seq,p=22+i)
         if i<24:msg['d']=base64.b64encode(block).decode('ascii')
-        else:msg['crc']=zlib.crc32(raw)&0x7fffffff
+        else:msg.update(crc=zlib.crc32(raw)&0x7fffffff,a=app,k=token)
         line=json.dumps(msg,separators=(',',':')).encode('ascii')+b'\n'
         if len(line)>200:raise ValueError('LCD21 packet')
         yield msg['id'],line
@@ -37,12 +37,13 @@ class Uploader:
         self.stop=False
         self.last=0
         self.tiles=0
+        self.context=None
         self.base=self.pending=None
 
-    def offer(self,raw):
+    def offer(self,raw,app=9,token=0):
         try:self.mail.get_nowait()
         except queue.Empty:pass
-        self.mail.put_nowait(raw)
+        self.mail.put_nowait((raw,app,token))
 
     def poll(self):
         now=time.monotonic()
@@ -51,13 +52,16 @@ class Uploader:
             self.failed+=1
             self.waiting=self.current=self.base=None
         if not self.current:
-            try:raw=self.mail.get_nowait()
+            try:raw,app,token=self.mail.get_nowait()
             except queue.Empty:return
+            if self.context!=(app,token):
+                self.context=(app,token)
+                self.base=None
             self.color=raw is not None and len(raw)==2304
             if self.color and raw==self.base and now-self.last<1:return
             self.seq=self.seq%25000000+1
             self.pending=raw if self.color else None
-            self.current=tiles(self.seq,raw,self.base) if self.color else packets(self.seq,raw)
+            self.current=tiles(self.seq,raw,self.base,app,token) if self.color else packets(self.seq,raw)
             self.stop=raw is None
         self.waiting,line=next(self.current)
         self.deadline=now+.65

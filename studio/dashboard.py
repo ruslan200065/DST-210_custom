@@ -1,4 +1,5 @@
 """Declarative layouts. Coordinates are cells of 10x8 pixels. No scripts or file access."""
+from widgets22 import EXTRA,paint
 from color21 import LABELS,ink
 import math
 import textwrap
@@ -9,6 +10,8 @@ from pixel17 import GLYPHS,write,bitmap
 TYPES={'text':'Подпись','value':'Показание','scope':'Осциллограмма','fft':'Спектр FFT',
        'trend':'История','bar':'Допуск','probe':'Щупы','result':'Итог шага'}
 METRICS={'vpp':'Размах','rms':'СКЗ','mean':'Среднее','ac':'СКЗ AC','peak':'Пик FFT','min':'Минимум','max':'Максимум'}
+TYPES.update(EXTRA)
+METRICS["reading"]="Показание"
 FIELDS=dict(color='auto',x=0,y=0,w=16,h=2,text='',metric='vpp',low=0,high=5)
 def item(kind,x,y,w,h,**kwargs):
     return dict(FIELDS,kind=kind,x=x,y=y,w=w,h=h,**kwargs)
@@ -36,7 +39,13 @@ def validate(items):
         s=b['text']
         require(type(s) is str and len(s)<=100 and all(c in GLYPHS for c in s.upper()),'Нужны русские или латинские буквы, цифры и простые знаки')
         require(all(type(b[key]) in (int,float) and abs(b[key])<=1e9 and math.isfinite(b[key]) for key in ('low','high')),'Неверные границы')
-        if k=='probe' and not s:
+        if k in EXTRA:
+            require(w>=6 and h>=2 and (h>=4 or k not in ('dial','ring','led','seven','component')),'Проверьте размер блока')
+            if k in ('dial','ring','led'):require(b['low']<b['high'],'Нужен диапазон')
+            if k=='component':require(s.upper() in ('','R','C','RC'),'Компонент R, C или RC')
+            if k=='button':require(w>=12 and not s,'Кнопка OK меняет страницу, ширина от 12')
+            if k=='notice':require(len(s)*6<=w*10-2,'Сократите предупреждение')
+        elif k=='probe' and not s:
             require(w==16 and h>=2,'Подсказке из журнала нужен блок 16 × 2 или выше')
         elif k in ('text','probe'):
             rows=lines(s.upper(),(w*10-2)//6)
@@ -90,8 +99,12 @@ def graph(img,z,fft,step=0):
         img[low:high+1,x]=255
         last=part[-1]
 
-def render(items,m,history,result=None,probe=None,inks=None,measured=None):
+def render(items,m,history,result=None,probe=None,inks=None,measured=None,ctx=None):
     vals,wave,fft,clip=measured if measured is not None else measure(m)
+    ctx=ctx or {}
+    vals=dict(vals)
+    if ctx.get('reading') is not None:vals['reading']=ctx['reading']
+    elif 'vpp' in vals:vals['reading']=vals['vpp']
     img=np.zeros((96,160),dtype='u1')
     for b in items:
         x,y,w,h=b['x']*10,b['y']*8,b['w']*10,b['h']*8
@@ -102,7 +115,14 @@ def render(items,m,history,result=None,probe=None,inks=None,measured=None):
         width=w-2
         def center(row,txt,scale=1):
             write(box,(width-(len(txt)*6-1)*scale)//2,row,txt,scale)
-        if k in ('scope','fft','trend'):
+        if k in EXTRA:
+            unit=ctx.get('unit','В') if key=='reading' else 'Гц' if key=='peak' else 'В'
+            if clip and k in ('dial','ring','led','seven'):center((h-7)//2,'ПЕРЕГР.')
+            else:paint(box,b,vals.get(key),unit,ctx,history,graph)
+        elif k in ('scope','fft','trend'):
+            if k!='trend' and not len(wave):
+                center((h-7)//2,'—')
+                continue
             z=wave if k=='scope' else fft if k=='fft' else np.array(history.get(key,[]))
             step=1/m['perVolt'] if k=='scope' else 0
             if h>=40 and w>=130:
@@ -134,8 +154,14 @@ def render(items,m,history,result=None,probe=None,inks=None,measured=None):
                 center(h-7,parts[2] if len(parts)>2 and len(parts[2])*6<=width else '—')
             else:center((h-7)//2,msg)
         else:
+            if key not in vals:
+                center((h-7)//2,'—')
+                continue
             v=vals[key]
-            t=number(v,key,width//6)
+            def fmt(n):
+                if key=='reading' and 'unit' in ctx:return f"{v:.5g} {ctx['unit']}"
+                return number(v,key,n)
+            t=fmt(width//6)
             if clip:t='ПЕРЕГРУЗКА'
             if len(t)*6>width:t='ПЕРЕГР.'
             if k=='bar':
@@ -150,7 +176,7 @@ def render(items,m,history,result=None,probe=None,inks=None,measured=None):
             else:
                 scale=min(3,(h-10)//7,width//36)
                 capacity=width//(6*scale)
-                t=number(v,key,capacity+5)
+                t=fmt(capacity+5)
                 if clip:
                     center(1,'ПЕРЕГРУЗКА')
                     t='АЦП'
@@ -174,6 +200,10 @@ def standard(title,kind,primary,second):
     return [header,item('value',0,2,8,3,metric=primary),item('value',8,2,8,3,metric=second),item(kind,0,5,16,7,metric=primary)]
 
 TEMPLATES={
+ 'Лента сигнала':[item('scope',0,0,16,5,color='cyan'),item('text',0,5,16,2,text='ИСТОРИЯ',color='silver'),item('scroll',0,7,16,5,color='mint')],
+ 'Приборы':[item('dial',0,0,8,5,color='cyan'),item('ring',8,0,8,5,color='yellow'),item('seven',0,5,16,5,text='РАЗМАХ'),item('button',0,10,16,2)],
+ 'Спектр и водопад':[item('fft',0,0,16,5,color='yellow'),item('waterfall',0,5,16,7,color='mint')],
+ 'Мультиметр':[item('seven',0,0,16,6,metric='reading'),item('scroll',0,6,16,4,metric='reading',color='mint'),item('button',0,10,16,2)],
  'Цветной сигнал':[item('text',0,0,16,2,text='RX • СИГНАЛ',color='ice'),item('value',0,2,8,4,metric='mean'),item('value',8,2,8,4,metric='vpp'),item('scope',0,6,16,6)],
  'Новый экран':[item('text',0,0,16,2,text='RUSXRAY')],
  'Сигнал':standard('СИГНАЛ','scope','vpp','rms'),
