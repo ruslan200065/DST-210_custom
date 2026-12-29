@@ -318,10 +318,15 @@ class Bridge(QDialog):
             raise ValueError('Подтвердите или пропустите шаг проверки в Studio')
         if w.board.busy() and tool in (*WRITE,'fetch_stopped','device_screen','scope_settings'):
             raise ValueError('Дождитесь окончания замера')
+        if tool=='display_preview':
+            img,src=w.desktop.preview_data(a['widgets'])
+            return dict(png=png(img.scaled(480,288)),size=[480,288],published=False,preview_source=src)
+        if tool=='display_build':return w.desktop.publish(a['widgets'],remote=True)
+        if tool=='display_undo':return w.desktop.undo(remote=True)
         if tool=='display_layout':return w.desktop.apply_ai(**a)
         if tool=='status':
             if self.last_id:self.scope(self.last_id)
-            return dict(studio='1.6',lcd_supported=w.desktop.support,lcd_enabled=w.desktop.enabled.isChecked(),
+            return dict(studio='1.7',lcd_supported=w.desktop.support,lcd_enabled=w.desktop.enabled.isChecked(),
                         lcd_frames=w.link.lcd.completed if w.link else 0,lcd_failed=w.link.lcd.failed if w.link else 0,
                         lcd_layout=w.desktop.layout_data(),board_session=w.board.j.info['session'] if w.board.j and w.board.owner==self.session else None,
                         firmware=w.firmware if w.ready else None,control=self.control.isChecked(),

@@ -13,6 +13,8 @@ from mcp.types import ToolAnnotations
 from mcp_api import endpoint, TIMES
 
 server = FastMCP('RusXray Studio', log_level='WARNING', instructions=(
+    'For custom LCD dashboards first display_preview then display_build with the same widgets. '
+    'Never invent probe labels, ground or tolerances. Verify lcd_frames increases, then device_screen. '
     'First call status. Distinguish usb from synthetic demo and file replay. '
     'Never treat a stale reading or clipped trace as proof. Ask the operator to identify '
     'the circuit, probe location, ground and attenuation. Do not instruct live mains probing. '
@@ -30,7 +32,7 @@ def request(tool, **args):
     try:
         name = endpoint().read_text(encoding='ascii')
     except OSError:
-        raise ValueError('Откройте Studio 1.6, выберите источник и включите ИИ · MCP.') from None
+        raise ValueError('Откройте Studio 1.7, выберите источник и включите ИИ · MCP.') from None
     if not re.fullmatch(r'RusXray-[0-9a-f]{48}', name):
         raise ValueError('Недействительная сессия Studio')
     pipe = QLocalSocket()
@@ -38,7 +40,7 @@ def request(tool, **args):
         pipe.connectToServer(name)
         if not pipe.waitForConnected(1500):
             raise ValueError('Нет связи со Studio. Включите MCP заново.')
-        payload = json.dumps(dict(tool=tool,args=args),allow_nan=False).encode()+b'\n'
+        payload = json.dumps(dict(tool=tool,args=args),allow_nan=False,ensure_ascii=False,separators=(',',':')).encode()+b'\n'
         if len(payload)>4096 or pipe.write(payload)!=len(payload):
             raise ValueError('Ошибка отправки запроса')
         pipe.flush()
@@ -163,6 +165,33 @@ Metric = Literal['vpp','rms','mean','ac','peak','min','max']
 def display_layout(layout: Literal['scope','fft','trend','cards'],primary: Metric,secondary: Metric,title: str='') -> dict:
     """Compose the PC-rendered DST-210 screen. Requires scope RUN, local LCD opt-in and MCP control. Choose two live scope metrics and optional 24-character title. Check lcd_frames increases via status. No arbitrary commands or file access."""
     return request('display_layout',layout=layout,primary=primary,secondary=secondary,title=title)
+
+class Widget(BaseModel):
+    model_config = dict(extra='forbid')
+    kind: Literal['text','value','scope','fft','trend','bar','probe','result']
+    x: int
+    y: int
+    w: int
+    h: int
+    text: str=''
+    metric: Metric='vpp'
+    low: float=0
+    high: float=5
+
+@server.tool(annotations=read,structured_output=False)
+def display_preview(widgets: list[Widget]):
+    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
+    return image_result(request('display_preview',widgets=[b.model_dump(exclude_defaults=True) for b in widgets]))
+
+@server.tool(annotations=control)
+def display_build(widgets: list[Widget]) -> dict:
+    """Apply validated display_preview widgets atomically. Requires local screen opt-in and MCP control. Check status and device_screen for delivery. Scope RUN only. No probe confirmation, mode change or signal generation."""
+    return request('display_build',widgets=[b.model_dump(exclude_defaults=True) for b in widgets])
+
+@server.tool(annotations=control)
+def display_undo() -> dict:
+    """Restore the dashboard before the latest composition, subject to local permissions."""
+    return request('display_undo')
 
 if __name__ == '__main__':
     qt = QCoreApplication([])

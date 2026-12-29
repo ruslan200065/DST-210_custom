@@ -151,6 +151,6 @@ GND ───────────────┴─── GND
 
 ---
 
-[Дополнительная программа для ПК · Studio 1.6](../studio/README.ru.md)
+[Дополнительная программа для ПК · Studio 1.7](../studio/README.ru.md)
 
 [Экран с ПК по USB](MCP.ru.md#lcd20)

@@ -40,7 +40,7 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 
 ### PC-rendered LCD over USB
 
-Open scope RUN and select **ПК → экран** in Studio 1.6. The PC receives samples, computes metrics and renders an image for the DST-210 LCD. Choose scope, FFT, trend, large numbers or your own artwork. [Setup and AI control](docs/MCP.md#lcd20).
+Open scope RUN and select **ПК → экран** in Studio 1.7. The PC receives samples, computes metrics and renders an image for the DST-210 LCD. Choose scope, FFT, trend, large numbers or your own artwork. [Setup and AI control](docs/MCP.md#lcd20).
 
 ![Studio FFT preview](docs/images/pc-fft.png)
 
@@ -88,15 +88,19 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 
 ## Optional Windows companion
 
-**RusXray Studio 1.6** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 1.7** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
-**[Studio 1.6 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/RusXrayStudio16-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
+**[Studio 1.7 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.7.0-beta.1/RusXrayStudio17-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
 
 With operator permission an agent can select a mode, configure the scope, read the meter and compare a trace with the spectrum of the same capture.
 
 **[Guided board checks](docs/MCP.md#board)**. An agent uses your schematic to propose test points. Studio configures the instrument after probe confirmation, compares readings and prepares a report. An offline training example is included.
+
+**[LCD designer](docs/MCP.md#designer)** combines plots, readings and probe hints in a single layout. Build it manually or through MCP. The illustration uses fictional test points.
+
+![Studio LCD preview](docs/images/lcd-demo.png)
 
 ## Source and credits
 

@@ -4,75 +4,16 @@ import numpy as np
 from PySide6.QtCore import Qt,QRect,QTimer
 from PySide6.QtGui import QImage,QPainter,QFont,QPixmap,QColor,QImageReader
 from PySide6.QtWidgets import QDialog,QLabel,QPushButton,QVBoxLayout,QHBoxLayout,QComboBox,QCheckBox,QFileDialog
-from engine import volts,spectrum,decode
+from dashboard import METRICS,TEMPLATES,measure,render,validate,standard
+from designer import Editor
+from engine import demo
+from pixel17 import GLYPHS
 
-LAYOUTS={'scope':'Осциллограмма','fft':'Спектр FFT','trend':'История показаний','cards':'Крупные цифры','image':'Моё изображение'}
-METRICS={'vpp':'Размах','rms':'СКЗ','mean':'Среднее','ac':'СКЗ AC','peak':'Пик FFT','min':'Минимум','max':'Максимум'}
+LAYOUTS={'scope':'Осциллограмма','fft':'Спектр FFT','trend':'История показаний','cards':'Крупные цифры','image':'Моё изображение','custom':'Мой экран'}
 DEFAULTS=[('vpp','rms'),('peak','vpp'),('mean','ac'),('rms','peak')]
 
-def font(n,bold=False):
-    f=QFont('Segoe UI')
-    f.setBold(bold)
-    f.setPixelSize(n)
-    return f
-
 def raster(title,kind,primary,second,m,history):
-    y=volts(m)
-    hz=m['hz']
-    f,a=spectrum(y,hz)
-    k=int(a.argmax())
-    values=dict(vpp=np.ptp(y),mean=y.mean(),rms=np.sqrt(np.mean(y*y)),ac=y.std(),
-                peak=f[k] if a[k]>1e-8 else 0,min=y.min(),max=y.max())
-    def value(key):
-        v=values[key]
-        if key=='peak':return ('%.4g кГц'%(v/1000) if v>=1000 else '%.4g Гц'%v) if v else '—'
-        return ('%.4g мВ'%(v*1000) if abs(v)<.1 else '%.4g В'%v)
-    raw=decode(m)
-    clipped=min(raw)<=1 or max(raw)>=254
-    img=QImage(160,96,QImage.Format_Grayscale8)
-    img.fill(0)
-    p=QPainter(img)
-    try:
-        p.setPen(Qt.white)
-        def text(x,y,w,h,txt,n):
-            while n>8:
-                p.setFont(font(n,True))
-                if p.fontMetrics().horizontalAdvance(txt)<=w:break
-                n-=1
-            p.setFont(font(n,True))
-            p.drawText(QRect(x,y,w,h),Qt.AlignLeft|Qt.AlignVCenter,p.fontMetrics().elidedText(txt,Qt.ElideRight,w))
-        text(3,0,154,16,'ПЕРЕГРУЗКА АЦП' if clipped else title,12)
-        text(3,16,154,25,METRICS[primary]+'  '+value(primary),20)
-        if kind=='cards':
-            text(3,45,154,32,METRICS[second]+'  '+value(second),20)
-        else:
-            z=y
-            if kind=='fft':z=20*np.log10(np.maximum(a[1:],1e-6))
-            if kind=='trend':z=np.array(history)
-            if len(z):
-                lo,hi=float(z.min()),float(z.max())
-                if hi-lo<1e-8:hi+=.5;lo-=.5
-                if kind=='fft':lo=hi-65
-                for x in range(3,158,19):
-                    for row in (44,61,78):p.drawPoint(x,row)
-                prev=None
-                for x in range(154):
-                    i=x*len(z)//154
-                    b=z[i:max(i+1,(x+1)*len(z)//154)]
-                    top=round(78-34*(float(b.max())-lo)/(hi-lo))
-                    bot=round(78-34*(float(b.min())-lo)/(hi-lo))
-                    if kind=='fft':p.drawLine(x+3,min(78,top),x+3,78)
-                    else:
-                        p.drawLine(x+3,top,x+3,bot)
-                        if prev is not None:p.drawLine(x+2,prev,x+3,top)
-                        prev=bot
-        tail=f'{len(y)*1000/hz:.3g} мс'
-        if kind=='fft':tail=f'{hz/2000:.3g} кГц'
-        if kind=='trend':tail=f'{len(history)} точ.'
-        if kind=='cards':tail=f'{hz/1000:.4g} квыб/с'
-        text(3,81,154,15,(METRICS[second]+' '+value(second)+'   ' if kind!='cards' else '')+tail,11)
-    finally:p.end()
-    return img
+    return render(validate(standard(title,kind,primary,second)),m,{primary:history})
 
 def encode(img):
     pixels=np.frombuffer(img.constBits(),dtype=np.uint8,count=160*96).reshape(96,160)
@@ -116,6 +57,13 @@ class Desktop(QDialog):
         self.load=QPushButton('Выбрать PNG или BMP')
         self.load.clicked.connect(self.open_image)
         v.addWidget(self.load)
+        self.edit=QPushButton('Конструктор экрана')
+        self.edit.setObjectName('go')
+        self.edit.clicked.connect(self.open_editor)
+        v.addWidget(self.edit)
+        self.custom=validate(TEMPLATES['Два графика'])
+        self.previous=[]
+        self.editor=None
         self.enabled=QCheckBox('Передавать на DST-210 • осциллограф RUN')
         v.addWidget(self.enabled)
         self.note=QLabel()
@@ -124,7 +72,7 @@ class Desktop(QDialog):
         v.addWidget(self.note)
         self.title=''
         self.picture=None
-        self.history=[]
+        self.history={k:[] for k in METRICS}
         self.latest=None
         self.last=0
         self.kind.currentIndexChanged.connect(self.choose)
@@ -138,13 +86,13 @@ class Desktop(QDialog):
 
     def change(self):
         self.title=''
-        self.history=[]
+        self.history={k:[] for k in METRICS}
 
     def choose(self,i):
         self.load.setVisible(i==4)
         self.change()
         for k,b in enumerate(self.fields):
-            b.setEnabled(i!=4)
+            b.setEnabled(i<4)
             if i<4:b.setCurrentIndex(list(METRICS).index(DEFAULTS[i][k]))
 
     def open_image(self):
@@ -170,8 +118,14 @@ class Desktop(QDialog):
         self.enabled.setChecked(False)
         self.support=False
         self.latest=None
-        self.history=[]
+        self.history={k:[] for k in METRICS}
         self.picture=None
+        self.previous.clear()
+        self.custom=validate(TEMPLATES['Два графика'])
+        if self.editor:
+            self.editor.close()
+            self.editor.deleteLater()
+            self.editor=None
         self.kind.setCurrentIndex(0)
         self.title=''
         self.canvas.setText('Жду осциллограмму')
@@ -179,7 +133,71 @@ class Desktop(QDialog):
     def feed(self,ts,m):
         if m.get('kind')!='full':self.latest=(ts,m)
 
+    def open_editor(self):
+        if self.editor is None:self.editor=Editor(self)
+        self.editor.show()
+        self.editor.raise_()
+        self.editor.draw()
+
+    def current_widgets(self):
+        if self.kind.currentIndex()==5:return self.custom
+        if self.kind.currentIndex()==4:return TEMPLATES['Сигнал']
+        args=self.layout_data()
+        title=self.title or self.kind.currentText()
+        return validate(standard(title,args['layout'],args['primary'],args['secondary']))
+
+    def result(self):
+        j=self.w.board.j
+        if j and self.w.board.owner==self.w.bridge.session and j.steps:return j.steps[-1]
+        return None
+
+    def probe(self):
+        j=self.w.board.j
+        if j and self.w.board.owner==self.w.bridge.session and j.stage in ('waiting','retry'):
+            lead='V' if j.current['mode']=='dmm' else 'ЩУП'
+            return f"GND: {j.info['ground']}  {lead}: {j.current['point']}"
+
+    def preview_data(self,widgets):
+        source='ДЕМО'
+        if self.latest:
+            ts,m=self.latest
+            if self.w.mode=='usb':source=f'USB  •  {max(0,time.time()-ts):.1f} с назад'
+            elif self.w.mode=='file':source='АРХИВ'
+        else:m=next(demo(0))
+        img=render(validate(widgets),m,self.history,self.result(),self.probe())
+        return encode(img)[1],source
+
+    def check_remote(self):
+        if not (self.w.bridge.control.isChecked() and self.enabled.isChecked() and self.support
+                and self.w.mode=='usb' and self.w.fast and self.w.panel.scope):
+            raise ValueError('Нужны осциллограф RUN, передача экрана и разрешение управления')
+        if self.w.board.busy() or self.w.driving or self.w.capture:
+            raise ValueError('Измерение занято')
+
+    def publish(self,widgets,remote=False):
+        if remote:self.check_remote()
+        draft=validate(widgets)
+        self.previous=(self.previous+[(self.layout_data(),self.picture)])[-10:]
+        self.custom=draft
+        self.kind.setCurrentIndex(5)
+        self.refresh()
+        return dict(applied_to_studio=True,widgets=draft,device_delivery='check status.lcd_frames and device_screen')
+
+    def undo(self,remote=False):
+        if remote:self.check_remote()
+        if not self.previous:raise ValueError('Нет предыдущего экрана')
+        args,self.picture=self.previous.pop()
+        self.kind.setCurrentIndex(list(LAYOUTS).index(args['layout']))
+        if args['layout']=='custom':self.custom=args['widgets']
+        else:
+            for field,key in zip(self.fields,['primary','secondary']):
+                field.setCurrentIndex(list(METRICS).index(args[key]))
+        self.title=args.get('title','')
+        self.refresh()
+        return self.layout_data()
+
     def layout_data(self):
+        if self.kind.currentIndex()==5:return dict(layout='custom',widgets=self.custom)
         return dict(layout=list(LAYOUTS)[self.kind.currentIndex()],primary=list(METRICS)[self.fields[0].currentIndex()],
                     secondary=list(METRICS)[self.fields[1].currentIndex()],title=self.title)
 
@@ -190,10 +208,12 @@ class Desktop(QDialog):
             raise ValueError('Неверная компоновка')
         if type(title)!=str or len(title)>24 or (title and not title.isprintable()):
             raise ValueError('До 24 печатных символов')
+        self.previous=(self.previous+[(self.layout_data(),self.picture)])[-10:]
         self.kind.setCurrentIndex(list(LAYOUTS).index(layout))
         for b,key in zip(self.fields,(primary,secondary)):b.setCurrentIndex(list(METRICS).index(key))
-        self.title='ИИ • '+title if title else ''
-        self.history=[]
+        cleaned=''.join(c if c in GLYPHS else '?' for c in title.upper())
+        self.title='ИИ '+cleaned[:23] if title else ''
+        self.history={k:[] for k in METRICS}
         return dict(**self.layout_data(),applied_to_studio=True,device_delivery='check status.lcd_frames')
 
     def refresh(self):
@@ -220,12 +240,11 @@ class Desktop(QDialog):
         else:
             if ts!=self.last:
                 self.last=ts
-                y=volts(m)
-                f,a=spectrum(y,m['hz'])
-                self.history.append(dict(vpp=np.ptp(y),mean=y.mean(),rms=np.sqrt(np.mean(y*y)),ac=y.std(),
-                    peak=f[a.argmax()],min=y.min(),max=y.max())[args['primary']])
-                self.history=self.history[-154:]
-            img=raster(self.title or LAYOUTS[kind],kind,args['primary'],args['secondary'],m,self.history)
+                values=measure(m)[0]
+                for key,val in values.items():
+                    self.history[key].append(val)
+                    self.history[key]=self.history[key][-154:]
+            img=render(self.current_widgets(),m,self.history,self.result(),self.probe())
         raw,preview=encode(img)
         self.canvas.setPixmap(QPixmap.fromImage(preview).scaled(480,288))
         if enabled:

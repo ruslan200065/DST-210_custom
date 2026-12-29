@@ -153,6 +153,6 @@ On page **5/5**, open **29** for automatic Classic CAN search or **30** to start
 
 ---
 
-[Optional USB companion · Studio 1.6](../studio/README.md)
+[Optional USB companion · Studio 1.7](../studio/README.md)
 
 [USB display from Studio](MCP.md#lcd20)

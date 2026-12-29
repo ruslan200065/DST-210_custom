@@ -1,13 +1,13 @@
-# RusXray Studio 1.6 · AI agents over MCP
+# RusXray Studio 1.7 · AI agents over MCP
 
-[Back to firmware](../README.md) · [Русский](MCP.ru.md) · [Download Studio + MCP](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.0.0-beta.1/RusXrayStudio16-MCP-win64.zip)
+[Back to firmware](../README.md) · [Русский](MCP.ru.md) · [Download Studio + MCP](https://github.com/ruslan200065/DST-210_custom/releases/download/studio-v1.7.0-beta.1/RusXrayStudio17-MCP-win64.zip)
 
 Start offline on Windows x64 using Demo. For hardware measurements use RusXray 2.0 beta 1 on a DST-210. The PC-rendered LCD requires firmware 2.0 or later with lcd20 capability.
 
 ## Setup
 
-1. Extract **RusXrayStudio16.exe** and **RusXrayMCP.exe** together in a permanent directory. Verify SHA-256. Both files are unsigned.
-2. Launch **RusXrayStudio16.exe**. Choose **Демо**, open an archive or connect to a DST-210. Studio owns the serial port.
+1. Extract **RusXrayStudio17.exe** and **RusXrayMCP.exe** together in a permanent directory. Verify SHA-256. Both files are unsigned.
+2. Launch **RusXrayStudio17.exe**. Choose **Демо**, open an archive or connect to a DST-210. Studio owns the serial port.
 3. Click **ИИ · MCP**. **Копировать для Codex** copies TOML with the actual executable path. Add it once to **%USERPROFILE%\.codex\config.toml**, replacing any existing rusxray block. For another stdio client, click **Копировать JSON** and merge the rusxray entry into mcpServers. [Codex MCP setup](https://developers.openai.com/codex/mcp)
 4. Restart or reload the client. It launches RusXrayMCP.exe. Regenerate configuration if you move the files.
 5. Tick the first checkbox for reading. A separate checkbox permits mode and scope changes over USB. Save important captures first. The main window button shows the current access level.
@@ -33,7 +33,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 ## PC-rendered LCD
 
-1. Install RusXray 2.0 beta 1 and extract both Studio 1.6 EXEs. Connect to the device COM port, open scope RUN and turn off the generator.
+1. Install RusXray 2.0 beta 1 and extract both Studio 1.7 EXEs. Connect to the device COM port, open scope RUN and turn off the generator.
 2. Click **ПК → экран**. Demo works for preview. Choose scope, FFT, trend over the last 154 updates or large digits. Select two metrics. Trend tracks the first one. Plots auto-scale. FFT shows the top 65 dB relative to peak up to half the sample rate.
 3. For custom artwork choose **Моё изображение** and open a local PNG or BMP. Use bright lines on black. Studio preserves the aspect ratio. Firmware colors horizontal bands according to its theme. Preview colors are approximate.
 4. Tick **Передавать на DST-210**. The counter shows accepted frames. Untick to stop. Closing the preview keeps uploads running. Stopping RUN, enabling OUT or losing screen updates for about three seconds restores the RusXray scope. Keep the original FNIRSI image for rollback.
@@ -47,6 +47,35 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 **Limits.** One-bit 160×96 raster enlarged 2×. Studio prepares up to five updates per second. Actual rate depends on USB and load. Only the newest available update is queued. Uploads pause during gaps, bulk capture or an active inspection measurement. Do not rely on this display for safety decisions. Software testing only.
 
+<a id="designer"></a>
+
+## LCD designer
+
+On RusXray 2.0 beta 1 update both Windows programs. Copy the MCP configuration again if the server moved. Check that the client lists 20 tools. Preview is available in Demo without USB.
+
+1. Select **ПК → экран → Конструктор экрана**, choose a template and click **Загрузить шаблон**. **Открыть** loads a JSON file such as the included inspection.json.
+2. Select a widget in the list or on the canvas. Drag to move or pull its bottom right corner to resize. Use **Обновить блок** to commit field edits before selecting another widget. Leave at least 4 × 1 cells free before adding a widget.
+3. **Сохранить** exports layout only. **Применить в Studio** activates the layout. Tick the upload box in the parent window to send. **Отменить публикацию** restores up to ten prior compositions in this session. **Вернуть текущий экран** replaces the draft with the active layout after an agent change.
+
+![Demo editor](images/designer.png)
+
+**Prompt**
+
+> Build a supply check screen. Use an empty-text probe linked to the board journal, then mean and vpp readings, a scope trace and the last result. Show display_preview. After approval pass the same widgets to display_build. Check lcd_frames and device_screen. Use display_undo if needed.
+
+**Schema.** widgets accepts 1–10 blocks on a 16 × 12 grid. x and y start at zero at the top left. w and h are in 10 × 8 logical pixel cells. Overlap, out-of-bounds blocks and overflowing hints are rejected before publishing.
+
+| kind | Purpose |
+| --- | --- |
+| text | Russian and Latin capitals, digits and basic symbols. Up to 26 characters per full-width line |
+| probe | High-contrast hint. Empty text in a full-width block at least two cells high follows pending board steps |
+| value | Scope metric vpp, mean, rms, ac, peak, min or max. Minimum 8 × 3 |
+| bar | Inverted outside low/high limits in V or Hz. Minimum 8 × 4 |
+| scope, fft, trend | Waveform, spectrum or metric history. Minimum 4 × 2 |
+| result | Last inspection step number and result. Minimum 12 × 2 |
+
+**Limits.** Check both points against the schematic and the full Studio prompt, particularly case-sensitive labels. Preview points are fictional. Editing cannot change modes or confirm probes. The LCD receives updates in scope RUN only. Inspection acquisitions or switching to DMM pause uploads. Return to RUN and re-enable the screen. Plots auto-scale and numbers assume ×1. The updated font and layouts have been tested in software.
+
 <a id="board"></a>
 
 ## Guided board diagnostics
@@ -55,7 +84,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 ![Two voltages compared and an upcoming ripple check](images/board-step.png)
 
-**For a real board** use both 1.6 executables. The client launches the server. Check that 17 tools are listed. Connect USB in Studio and enable reading and control under **ИИ · MCP**. Your external MCP agent plans the inspection. No model or API key is bundled. Supply the schematic or verified test points, tolerances and symptoms.
+**For a real board** use both 1.7 executables. The client launches the server. Check that 20 tools are listed. Connect USB in Studio and enable reading and control under **ИИ · MCP**. Your external MCP agent plans the inspection. No model or API key is bundled. Supply the schematic or verified test points, tolerances and symptoms.
 
 > Inspect my board through RusXray. Start with status and board_start. Use the attached schematic and symptoms. Only use confirmed test points and limits. Ask me about missing information. Explain both probe locations and the reason for each measurement. Call board_step for one point at a time and wait for my confirmation in Studio. Call board_status, compare against earlier results and choose the next check. Use frame_id to inspect the scope graph. Finish with board_finish, linking each possible cause to measured step numbers and a verification.
 
@@ -69,7 +98,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 **Agent parameters.** board_step supports dc_v (DMM), mean_v (DC mean), ripple_vpp (AC peak-to-peak), amplitude_vpp (DC peak-to-peak) and peak_hz (dominant FFT bin, DC coupling). Limits use volts or hertz. The peak may be a harmonic. Unreliable peaks require a repeat with a different range or timebase. Studio does not infer nominal values from photos.
 
-## 17 tools
+## 20 tools
 
 | Tool | Result |
 | --- | --- |
@@ -85,6 +114,9 @@ The operator handles probe placement, attenuation and the physical meter setting
 | set_mode | Switch among the modes listed by status |
 | scope_action | Run, stop, single or autoset |
 | configure_scope | Apply full setup and run, including timebase, range, coupling, trigger, persistence and cursors |
+| display_preview | Returns a PNG without publishing |
+| display_build | Validate and publish a composition |
+| display_undo | Restore prior composition |
 | display_layout | Layout, two live metrics and title. Requires local screen opt-in and control permission |
 | board_start | Open a session for a verified source, board, symptom and ground |
 | board_step | Propose the next point with absolute limits and optional comparison |

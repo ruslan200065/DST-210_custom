@@ -113,9 +113,17 @@ async def run(root):
             assert (await pending)['ack']
             layout_args=dict(layout='fft',primary='peak',secondary='rms',title='Спектр')
             await call('display_layout',fail=True,**layout_args)
+            widgets=[dict(kind='probe',x=0,y=0,w=16,h=3,text='GND → TP1'),
+                     dict(kind='scope',x=0,y=3,w=16,h=5),dict(kind='value',metric='mean',x=0,y=8,w=16,h=4)]
+            await call('display_preview',image=True,widgets=widgets)
+            await call('display_build',widgets=widgets,fail=True)
             w.desktop.enabled.setChecked(True)
             assert (await call('display_layout',**layout_args))['layout']=='fft'
             assert (await call('status'))['lcd_supported']
+            assert (await call('display_build',widgets=widgets))['applied_to_studio']
+            await call('display_build',widgets=widgets+[widgets[0]],fail=True)
+            assert (await call('status'))['lcd_layout']['layout']=='custom'
+            assert (await call('display_undo'))['layout']=='fft'
             w.desktop.enabled.setChecked(False)
             ctl=dict(tb=6,r=6,dc=1,man=0,level=128,norm=0,fall=0,trail=1,a=75,b=225,cur=1,zero=2048,run='run')
             for tool,args in [('scope_settings',{}),('configure_scope',dict(time_us_div=200,range_index=7,threshold=144)),('scope_action',dict(action='stop'))]:
@@ -230,7 +238,7 @@ async def run(root):
             w.end()
             await call('status',fail=True)
             assert not b.control.isChecked()
-            print('PASS guided inspection and 17 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
+            print('PASS guided inspection and 20 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect')
     finally:
         w.link=None
         w.close()
