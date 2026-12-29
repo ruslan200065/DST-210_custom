@@ -4,16 +4,14 @@
 
 # RusXray
 
-[2.2 beta 2 · Studio 2.0.1 · Local build and verification](docs/REFACTOR.md)
-
 ### Custom firmware for the FNIRSI DST-210
 
-![RusXray 2.2 beta 1](https://img.shields.io/badge/firmware-2.2_beta_1-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 2.2 beta 2](https://img.shields.io/badge/firmware-2.2_beta_2-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Download firmware · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.1/DST210_V0.2.0_RusXray_2.2b1.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.1)
+**[Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
 
 </div>
 
@@ -30,10 +28,23 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 > [!IMPORTANT]
 > **Beta for the 1 MB DST-210 only.** The combined update includes FNIRSI V0.2.0. Keep the original update for recovery. This build has passed software tests only. Hardware behavior and measurement accuracy remain unverified.
 
+## Which BIN to download
+
+Both images contain the same RusXray 2.2 beta 2. Choose **one** file for a DST-210 with **1 MB** of flash. The difference appears when you boot FNIRSI V0.2.0 without holding RUN.
+
+| Firmware | Factory menu |
+|---|---|
+| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | All original languages remain available, including Russian in slot three. |
+| [Русский + · RU_PLUS](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS.bin) | Select the first language entry for 97 Russian text replacements in place of Chinese. Factory Russian remains in slot three. |
+
+Your language selection stays unchanged. Embedded artwork is preserved. Cyrillic rendering and label widths still need verification on a physical display.
+
+The firmware now shares mode and key handling across screens. Studio 2.0.1 reuses FFT results for charts, the instrument display and MCP. Raw samples are preserved without an amplitude threshold. [Build and tests](docs/REFACTOR.md)
+
 ## Install and open the menu
 
 1. Disconnect all probes. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while turning it on.
-2. Copy **DST210_V0.2.0_RusXray_2.2b1.bin** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
+2. Copy **the selected BIN** into the **Upgrade file** folder on the **DST-210** drive. Wait for the unit to switch off.
 3. Disconnect USB. Hold **RUN** while powering on. In the menu, **MODE** changes pages, the arrows select a tile, **OK** opens it and **AUTO** shows hints.
 
 [Read the operating guide and rollback steps](docs/GUIDE.md)
@@ -42,7 +53,7 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 
 ### PC-rendered LCD over USB
 
-**New in 2.2** · Select **ПК → экран → Авто** in Studio 2.0. The LCD follows the active measurement mode. Tap **OK** to flip pages when a button is visible. **MODE** restores local control. The meter also works standalone.
+**New in 2.2** · Select **ПК → экран → Авто** in Studio 2.0.1. The LCD follows the active measurement mode. Tap **OK** to flip pages when a button is visible. **MODE** restores local control. The meter also works standalone.
 
 | Multimeter | Power |
 | :---: | :---: |
@@ -95,11 +106,11 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 
 ## Optional Windows companion
 
-**RusXray Studio 2.0** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 2.0.1** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
-**[Studio 2.0 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.1/RusXrayStudio20-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
+**[Studio 2.0.1 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/RusXrayStudio201-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
 
 With operator permission an agent can select a mode, configure the scope, read the meter and compare a trace with the spectrum of the same capture.
 
