@@ -3,6 +3,7 @@
 import time
 
 import numpy as np
+
 from dashboard import item, validate
 from smart22 import inspect_input
 from widgets22 import clean
@@ -121,7 +122,14 @@ class Live:
         if a in (9, 25) and measured is not None:
             vals, y, db, clip = measured
             ts, frame = latest
-            key = (frame["hz"], len(y), frame["perVolt"], frame.get("coupling"))
+            key = (
+                frame["hz"],
+                len(y),
+                frame["perVolt"],
+                frame.get("coupling"),
+                frame.get("zero"),
+                frame.get("range"),
+            )
             if key != self.series:
                 self.falls = []
                 self.roll = []
@@ -285,7 +293,7 @@ class Live:
             if a == 24:
                 body = [head, table(2, 5), block("scroll", 7, 3, color="yellow")]
             if a in (9, 25):
-                body = [block("fft", 0, 5, color="yellow"), block("waterfall", 5, 5, color="mint")]
+                body = [block("fft", 0, 5), block("waterfall", 5, 5)]
             if a in (22, 23):
                 body = [block("component", 0, 4, text="RC"), table(4, 6)]
             if a in (32, 33, 1):

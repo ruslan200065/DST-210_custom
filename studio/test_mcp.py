@@ -11,11 +11,11 @@ import zlib
 from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
-from assistant_bridge import config
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp_api import TOOLS, endpoint
 
+from assistant_bridge import config
+from mcp_api import TOOLS, endpoint
 from studio import Link, QApplication, QFontDatabase, Studio, demo, protocols
 
 
@@ -84,6 +84,20 @@ async def run(root):
             assert (await call("input_analysis", frame_id=fid))["raw_preserved"]
             for i in range(25, 150):
                 w.accept(time.time(), next(demo(i)))
+            assert (await call("input_analysis", frame_id=fid))["raw_preserved"]
+            peaks = await call("spectrum_peaks", frame_id=fid, limit=3)
+            assert peaks["peaks"][0]["hz"] == 1000 and len(peaks["peaks"]) == 3
+            iv = await call("measure_window", first=3, last=13, frame_id=fid)
+            assert iv["samples"] == 11 and iv["delta_s"] == 10 / x["sample_hz"]
+            await call("measure_window", first=11, last=1, frame_id=fid, fail=True)
+            cmp = await call("compare_frames", reference_id=fid)
+            assert cmp["reference"]["frame_id"] == fid and cmp["synchronous"] is False
+            await call("compare_frames", reference_id=fid, frame_id=fid, fail=True)
+            await call(
+                "display_preview",
+                image=True,
+                widgets=[dict(kind="peaks", x=0, y=0, w=16, h=5, color="lemon", background="navy")],
+            )
             for k in ["scope", "fft"]:
                 assert (await call("graph", image=True, kind=k, frame_id=fid))["frame_id"] == fid
             assert (await call("read_meter", samples=3))["samples"] == 3
@@ -120,13 +134,22 @@ async def run(root):
                 "hello",
                 proto=1,
                 dev="DST-210",
-                fw="RusXray 2.2b1",
-                caps=["ctl18", "rx17", "lcd20", "lcd21", "panel22"],
+                fw="RusXray 3.0b1",
+                caps=["ctl18", "rx17", "lcd20", "lcd21", "panel22", "lcd30", "theme"],
             )
             q = w.link.tx
             msg("ack", id=q.get_nowait()["id"], ok=True)
             assert q.get_nowait()["do"] == "get"
             msg("state", app="menu")
+            msg("theme", name="Iris")
+            assert w.panel.theme.currentData() == "Iris" and w.panel.has_themes
+            w.panel.theme.setCurrentIndex(w.panel.theme.findData("Daylight"))
+            w.panel.apply_theme()
+            change = q.get_nowait()
+            assert (
+                change["do"] == "theme" and change["preview"] == 1 and change["name"] == "Daylight"
+            )
+            msg("ack", id=change["id"], ok=True)
             b.open_panel()
             b.enable.setChecked(True)
             await call("set_mode", mode="scope", fail=True)
@@ -153,6 +176,9 @@ async def run(root):
             msg("ack", id=req["id"], ok=True)
             msg("state", app="logger", view="scope")
             assert (await pending)["ack"]
+            assert (await call("status"))["lcd_ink_count"] == 64
+            w.panel.apply_theme()
+            assert q.empty()
             layout_args = dict(layout="fft", primary="peak", secondary="rms", title="Спектр")
             await call("display_layout", fail=True, **layout_args)
             widgets = [
@@ -388,7 +414,7 @@ async def run(root):
             await call("status", fail=True)
             assert not b.control.isChecked()
             print(
-                "PASS guided inspection and 23 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect"
+                "PASS guided inspection and 26 MCP tools via stdio, scoped permissions, demo, frame IDs, graphs, CAN, USB ACK/readback, LCD, bulk, disconnect"
             )
     finally:
         w.link = None

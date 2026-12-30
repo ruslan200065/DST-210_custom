@@ -15,9 +15,9 @@ python tools/210/make_update.py DST-210_Firmware_V0.2.0.zip --out update
 python tools/210/make_update.py DST-210_Firmware_V0.2.0.zip --out update --stock-ru
 ```
 
-**Only the combined image in `update/` is an update.** The standard image uses the factory filename. The optional translation adds _RU_PLUS_R2 to the name. Keep the original in a separate folder. The application starts at 0x08007000 and the added code at 0x08075000. Do not copy the intermediate PlatformIO firmware.bin to the device.
+**Only the combined image in `update/` is an update.** The standard image uses the factory filename. The optional translation adds _RU_PLUS_V3 to the name. Keep the original in a separate folder. The application starts at 0x08007000 and the added code at 0x08075000. Do not copy the intermediate PlatformIO firmware.bin to the device.
 
-**Используйте только объединённый файл из `update/`.** Стандартный BIN сохраняет заводское имя файла. Вариант с переводом получает суффикс _RU_PLUS_R2. Храните оригинал отдельно. Не копируйте на прибор промежуточный firmware.bin из PlatformIO.
+**Используйте только объединённый файл из `update/`.** Стандартный BIN сохраняет заводское имя файла. Вариант с переводом получает суффикс _RU_PLUS_V3. Храните оригинал отдельно. Не копируйте на прибор промежуточный firmware.bin из PlatformIO.
 
 ## Studio · Windows x64
 
@@ -34,7 +34,7 @@ py -3.11 -m venv .venv
 
 The build compiles decode19.cpp into rx19.dll and bundles it into the EXE. Для запуска из исходников сначала соберите rx19.dll командой g++ из build.ps1.
 
-Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовые файлы / Outputs — `studio/dist/RusXrayStudio201.exe` + `studio/dist/RusXrayMCP.exe`.
+Run from source with `python studio.py`. Запуск из исходников — `python studio.py`. Готовые файлы / Outputs — `studio/dist/RusXrayStudio30.exe` + `studio/dist/RusXrayMCP.exe`.
 
 | Test | Coverage · Проверка |
 | --- | --- |

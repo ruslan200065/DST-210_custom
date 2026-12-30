@@ -9,10 +9,12 @@ from typing import Literal
 
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
-from mcp_api import TIMES, Mode, Profile, endpoint
 from pydantic import BaseModel
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtNetwork import QLocalSocket
+
+from mcp_api import TIMES, Mode, Profile, endpoint
+from palette3 import FillName, InkName
 from version import STUDIO_VERSION
 
 server = FastMCP(
@@ -268,6 +270,7 @@ class Widget(BaseModel):
         "led",
         "table",
         "waterfall",
+        "peaks",
         "component",
         "button",
         "seven",
@@ -279,25 +282,8 @@ class Widget(BaseModel):
     w: int
     h: int
     text: str = ""
-    color: Literal[
-        "auto",
-        "white",
-        "mint",
-        "cyan",
-        "blue",
-        "indigo",
-        "violet",
-        "pink",
-        "red",
-        "orange",
-        "yellow",
-        "lime",
-        "green",
-        "silver",
-        "steel",
-        "sand",
-        "ice",
-    ] = "auto"
+    color: InkName = "auto"
+    background: FillName = "auto"
     metric: Literal["vpp", "rms", "mean", "ac", "peak", "min", "max", "reading"] = "vpp"
     low: float = 0
     high: float = 5
@@ -305,7 +291,7 @@ class Widget(BaseModel):
 
 @server.tool(annotations=read, structured_output=False)
 def display_preview(widgets: list[Widget]):
-    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Use color per widget with lcd_color support. Auto bar is green inside, yellow near bounds (10%), red outside; result follows board status. Use reading for current mode. Extra widgets dial/ring/led (low/high), seven, table, waterfall, component (R/C/RC), button (local page only), notice, scroll. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
+    """Preview a NEW 16-column x 12-row LCD dashboard as PNG without publishing. Use 1..10 nonoverlapping blocks, zero-based x,y,w,h in grid cells. Use color per widget. lcd30 supports 64 inks and dark/navy/pine/grape backgrounds. Use auto color on fft or waterfall for a heat scale. Use peaks (16x3 or taller) for ranked FFT bins. Older devices approximate the colours. Auto bar is green inside, yellow near bounds (10%), red outside; result follows board status. Use reading for current mode. Extra widgets dial/ring/led (low/high), seven, table, waterfall, component (R/C/RC), button (local page only), notice, scroll. Value min 8x3, bar 8x4 with low/high, plots 4x2, result 12x2 shows last board step. Text and probe wrap at 26 characters full width. Use a 16x3 probe with empty text to follow the current board step or specify verified points only. Trend uses metric."""
     return image_result(
         request("display_preview", widgets=[b.model_dump(exclude_defaults=True) for b in widgets])
     )
@@ -339,6 +325,24 @@ def panel_data() -> dict:
 def display_auto() -> dict:
     """Follow current instrument mode with automatic LCD pages. Requires local screen and control opt-in. Does not select a mode or enable output."""
     return request("display_auto")
+
+
+@server.tool(annotations=read)
+def measure_window(first: int, last: int = -1, frame_id: str = "") -> dict:
+    """Measure raw calibrated samples from first through last inclusive, zero-based. -1 ends at the last sample. Returns time span, voltage delta, extrema with positions, AC and total RMS and clipping for this interval. Use a frame_id from read_scope."""
+    return request("measure_window", first=first, last=last, frame_id=frame_id)
+
+
+@server.tool(annotations=read)
+def spectrum_peaks(limit: int = 5, frame_id: str = "") -> dict:
+    """List 1..16 non-DC FFT maxima and frequency resolution for one frame. Amplitudes are peak volts, not RMS. Noise and spectral leakage can also form maxima. Check clipping."""
+    return request("spectrum_peaks", limit=limit, frame_id=frame_id)
+
+
+@server.tool(annotations=read)
+def compare_frames(reference_id: str, frame_id: str = "") -> dict:
+    """Compare current and saved frame statistics by ID, including settings differences. Separate captures are not synchronous. Verify probe, node, scale and clipping before interpreting changes."""
+    return request("compare_frames", reference_id=reference_id, frame_id=frame_id)
 
 
 if __name__ == "__main__":

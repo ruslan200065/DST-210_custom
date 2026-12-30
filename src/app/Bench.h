@@ -13,6 +13,31 @@ inline long long result(int id, int mode, long a, long b, long c) {
         return (a - b + c - 1) / c;
     return -1;
 }
+// Workshop inputs use mV, mA and ohms, each limited to 1..999999.
+// Power in watts for U/R, I*R and U/I. Preserve fractions before rounding.
+inline double powerW(int mode, double a, double b) {
+    return (mode == 0 ? a * a / b : mode == 1 ? a * a * b : a * b) * 1e-6;
+}
+
+// Lowest E24 resistor at or above 1 ohm whose -5% endpoint still
+// satisfies R >= drop/current. Return tenths of an ohm, zero if invalid.
+// Uses integer comparisons even at an exact E24 boundary.
+inline uint32_t ledE24(long dropMv, long currentMa) {
+    if (dropMv <= 0 || currentMa <= 0 || dropMv > 999999 || currentMa > 999999)
+        return 0;
+    static const uint8_t values[] = {10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30,
+                                     33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91};
+    const uint32_t scale = 95u * currentMa;
+    const uint32_t required = (1000u * dropMv + scale - 1) / scale;
+    uint32_t decade = 1;
+    while (91u * decade < required)
+        decade *= 10;
+    for (uint8_t n : values)
+        if (n * decade >= required)
+            return n * decade;
+    return 0;
+}
+
 struct Rail {
     int32_t low, high;
     uint32_t events;

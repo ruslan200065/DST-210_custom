@@ -76,10 +76,12 @@ inline bool paintDesktop(Lcd& tft, bool& redraw, bool allowed = true,
                         int n = 0;
                         for (int r = first; r < row; r++) {
                             const uint8_t* tile = desktop.bits + (2 * r + side) * 96;
-                            uint16_t ink = Screen20::Frame::ink(tile[80 + x / 5]);
+                            const uint8_t brush = tile[80 + x / 5];
+                            const uint16_t ink = Screen20::Frame::ink(brush);
+                            const uint16_t fill = Screen20::Frame::fill(brush);
                             for (int y = 0; y < 8; y++) {
                                 col[n] = col[n + 1] =
-                                    (tile[10 * y + x / 8] & (128 >> (x & 7))) ? ink : 0x0883;
+                                    (tile[10 * y + x / 8] & (128 >> (x & 7))) ? ink : fill;
                                 n += 2;
                             }
                         }

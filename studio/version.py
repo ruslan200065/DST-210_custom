@@ -1,1 +1,1 @@
-STUDIO_VERSION = "2.0.1"
+STUDIO_VERSION = "3.0.0-beta.1"

@@ -7,10 +7,10 @@ import json
 from types import SimpleNamespace
 
 import numpy as np
+
 from dashboard import METRICS, TEMPLATES, item, render, validate
 from lcd_panel import encode
 from pixel17 import GLYPHS, write
-
 from studio import QApplication, Studio, demo
 
 app = QApplication([])
@@ -78,6 +78,14 @@ assert len(e.draft) == 2
 e.inputs["w"].setValue(16)
 e.inputs["text"].setText("ПРОВЕРКА")
 assert e.commit()
+e.inputs["color"].setCurrentIndex(e.inputs["color"].findData("laser"))
+e.inputs["background"].setCurrentIndex(e.inputs["background"].findData("navy"))
+assert e.commit()
+assert e.draft[1]["color"] == "laser"
+e.move_history(False)
+assert e.draft[1]["color"] == "auto"
+e.move_history(True)
+assert e.draft[1]["background"] == "navy"
 e.apply()
 assert d.layout_data()["widgets"][1]["text"] == "ПРОВЕРКА"
 assert d.undo() == prior

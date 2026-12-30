@@ -1,6 +1,5 @@
-// The start screen: a DE-9 plug, what there is to run, and which build this is.
-// Up and down move the choice, OK or RUN starts it; AUTO held shows About.
-
+// Arrows select a tile, MODE changes page, AUTO shows contextual help.
+// Long OK pins a favorite for this session. Long MODE opens favorites.
 #ifndef MENU_H
 #define MENU_H
 
@@ -11,10 +10,7 @@
 namespace Menu {
 
 #ifdef NO_USB_SENDER
-// Without the USB Sender: AprecID first, where the bar starts; the Logger
-// (the multimeter and the scope input, Logger.h) in its place, and the game
-// (Game.h). Third, the tester set to 9600 8N1 and held there (L), nothing
-// learnt: the speed and frame most lines use, read without learning.
+// The values are dispatch tokens, independent of the tile order.
 // The scope (Scope.h, SCOPE_VIEW) and the multimeter (MeterView.h, DMM_APP)
 // where the build has them.
 enum : int8_t {
@@ -55,7 +51,7 @@ extern int8_t image;
 void outputBadge(Lcd&, int);
 void draw(Lcd& tft);
 int8_t poll(Lcd& tft); // the item started, or -1
-void about(Lcd& tft);  // what AprecID knows; at power-up, and until a key from the menu
+void about(Lcd& tft);  // splash at power-up
 
 } // namespace Menu
 #endif

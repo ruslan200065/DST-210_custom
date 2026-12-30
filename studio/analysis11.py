@@ -2,6 +2,7 @@ import json
 import time
 
 import numpy as np
+
 from engine import decode, frame_spectrum, volts
 from version import STUDIO_VERSION
 
@@ -85,7 +86,7 @@ def waterfall(m):
     _, a = frame_spectrum(m)
     bins = min(len(a), 512)
     a = np.maximum.reduceat(a, np.arange(bins) * len(a) // bins)
-    return np.clip(20 * np.log10(np.maximum(a, 1e-6)), -90, 10)
+    return 20 * np.log10(np.maximum(a, 1e-9))
 
 
 def report(frames, points, unit, profile, lo, hi, ref, tol):

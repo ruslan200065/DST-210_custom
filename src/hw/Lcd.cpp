@@ -220,16 +220,24 @@ void Lcd::rxBar(const char* msg, bool help, bool run) {
     setTextSize(1);
     fillRect(0, 225, 320, 15, TH.bar);
     drawFastHLine(0, 225, 320, TH.trace);
-    setCursor(5, 230);
-    setTextColor(TH.barText);
+    // One byte per cell. Let a long action keep its complete label by
+    // shortening the hint on the right, never drawing on top of it.
+    setCursor(6, 230);
+    setTextColor(help ? TH.barHi : TH.barText);
     print(msg);
     if (!help) {
-        setTextColor(TH.barHi);
-        setCursor(170, 230);
-        print(run ? "RUN > / II" : "AUTO ?");
-        setTextColor(TH.barText);
-        setCursor(253, 230);
-        print("MODE \314\305\315\336");
+        if (cursor_x <= 191) {
+            drawFastVLine(194, 228, 9, TH.line);
+            setTextColor(Theme::accent(1));
+            setCursor(201, 230);
+            print(run ? "RUN > II" : "AUTO ?");
+        }
+        if (cursor_x <= 255) {
+            drawFastVLine(258, 228, 9, TH.line);
+            setTextColor(TH.barHi);
+            setCursor(263, 230);
+            print("MODE \314\305\315\336");
+        }
     }
     setCursor(ox, oy);
     setTextColor(fg, bg);

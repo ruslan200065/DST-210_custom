@@ -203,21 +203,49 @@ static void defaults() {
         step = id >= 18 ? 0 : 1;
     }
 }
+// A second line of derived quantities below the primary result. No sampling.
+static void secondary(Lcd& t) {
+    char a[32], b[32];
+    const long x = values[0], y = values[1], z = values[2];
+    if (id == 11) {
+        quantity(a, Bench::powerW(mode, x, y), "W");
+        txt(t, 15, 206, 1, TH.barHi, "\314\316\331\315\316\321\322\334");
+        txt(t, 81, 206, 1, TH.barText, a);
+    } else if (id == 12) {
+        quantity(a, (x * 0.001) / (y + z), "A");
+        quantity(b, Bench::compute(17, y, z), "Ohm");
+        txt(t, 15, 206, 1, TH.barHi, "\322\316\312");
+        txt(t, 43, 206, 1, TH.barText, a);
+        txt(t, 154, 206, 1, TH.barHi, "R \302\333\325");
+        txt(t, 202, 206, 1, TH.barText, b);
+    } else {
+        const uint32_t limit = Bench::ledE24(x - y, z);
+        if (!limit)
+            return;
+        const double r = 0.1 * limit;
+        quantity(a, r, "Ohm");
+        quantity(b, (x - y) * 0.001 / r, "A");
+        txt(t, 15, 206, 1, TH.barHi, "E24 -5%");
+        txt(t, 68, 206, 1, TH.barText, a);
+        txt(t, 174, 206, 1, TH.barHi, "I \315\316\314");
+        txt(t, 219, 206, 1, TH.barText, b);
+    }
+}
 static void calc(Lcd& t) {
     static const char* fields[][3] = {{"U  mV", "R  Ohm", ""},
                                       {"I  mA", "R  Ohm", ""},
                                       {"U  mV", "I  mA", ""},
                                       {"\302\325\316\304 mV", "R1 Ohm", "R2 Ohm"},
-                                      {"\302\325\316\304 mV", "LED mV", "\322\316\312 mA"}};
+                                      {"\302\325\316\304 mV", "VF mV", "\322\316\312 mA"}};
     int type = id == 11 ? mode : id - 9;
     char buf[48];
-    t.fillRect(0, 32, 320, 178, TH.bg);
+    t.fillRect(0, 32, 320, 192, TH.bg);
     snprintf(buf, sizeof(buf), "\330\300\303 %ld", steps[step]);
     txt(t, 10, 40, 1, TH.muted, buf);
     txt(t, 125, 40, 1, TH.trace,
         id == 11   ? "I=U/R   U=IR   R=U/I"
         : id == 12 ? "R2 \312 \307\305\314\313\305 / \301\305\307 \315\300\303\320\323\307\312\310"
-                   : "\316\304\310\315 LED / \317\316\321\322\316\337\315\315\333\311 \322\316\312");
+                   : "LED: VF \317\316\321\322. / \301\305\307 \315\300\303\320\305\302\300");
     for (int i = 0; i < (id == 11 ? 2 : 3); i++) {
         int y = 55 + i * 31;
         bool on = row == i;
@@ -246,14 +274,16 @@ static void calc(Lcd& t) {
             snprintf(buf, sizeof(buf), "\302\315\305 \330\312\300\313\333");
         else
             snprintf(buf, sizeof(buf), "%ld %s", (long)v, unit);
-        txt(t, 10, 158, 1, TH.muted,
+        t.fillRoundRect(8, 150, 304, 70, 5, TH.bar);
+        txt(t, 15, 156, 1, TH.barText,
             id == 13
                 ? "\314\310\315\310\314\300\313\334\315\316\305 \321\316\317\320\316\322\310\302\313\305\315\310\305"
             : id == 12  ? "\302\333\325\316\304"
             : mode == 0 ? "\322\316\312"
             : mode == 1 ? "\315\300\317\320\337\306\305\315\310\305"
                         : "\321\316\317\320\316\322\310\302\313\305\315\310\305");
-        txt(t, 10, 175, strlen(buf) > 16 ? 2 : 3, TH.trace, buf);
+        txt(t, 15, 173, strlen(buf) > 16 ? 2 : 3, Theme::accent(0), buf);
+        secondary(t);
     }
 }
 static void monitor(Lcd& t) {

@@ -1,18 +1,24 @@
-# RusXray Studio 2.0.1
+# RusXray Studio 3.0
 
-[Back to firmware](../README.md) · [Русский](README.ru.md) · [Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/RusXrayStudio201-MCP-win64.zip) · [USB](../docs/USB.md)
+[Back to firmware](../README.md) · [Русский](README.ru.md) · [Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/RusXrayStudio30-MCP-win64.zip) · [USB](../docs/USB.md)
 
 Optional Windows companion for RusXray. The standalone executable is unsigned. The UI is in Russian. The screenshots use demo signals and a test LCD stream.
 
-![Remote panel](../docs/images/remote.png)
+![Remote panel](../docs/images/studio3-remote.png)
 
 [USB display from Studio](../docs/MCP.md#panel22)
+
+[A–B measurements and spectrogram](../docs/STUDIO3.md)
+
+Open the instrument menu in the remote panel and choose Примерить to preview a theme. In the designer, click a swatch or right-click for auto color. Ctrl+Z and Ctrl+Y undo and redo draft changes.
+
+With `status.lcd30`, choose from 64 inks and four backgrounds. Set `color` and `background` (auto, dark, navy, pine, grape). See the `display_preview` schema for names. Check the PNG before sending the same widgets to `display_build`. Verify `lcd_frames`, `lcd_failed` and `device_screen`. Auto FFT and waterfall colors indicate level. The peaks widget requires 16 × 3 or taller. For LCD21, Studio maps colors to the nearest of 16 inks.
 
 ## LCD designer
 
 Open **ПК → экран → Конструктор экрана**. Drag, resize and save widgets in JSON. Install 2.1 for 16 widget colors. [Operator and MCP guide](../docs/MCP.md#designer) · [Inspection template](inspection.json)
 
-![Studio 2.0.1](../docs/images/studio20.png)
+![Studio 3.0](../docs/images/designer3.png)
 
 ## Guided board checks
 
@@ -30,7 +36,7 @@ Extract both EXEs from the ZIP into the same folder. Launch Studio, start Demo o
 
 ## Connect Studio
 
-Run **RusXrayStudio201.exe**. The interface is in Russian. Select **Демо** to explore the analysis tools without hardware. The remote panel requires a live connection. For actual measurements, start RusXray, click **Обновить** (refresh), choose the newly appearing COM port and click **Подключить** (connect). Close any serial monitor using that port. The update drive and the run-time serial port are different modes.
+Run **RusXrayStudio30.exe**. The interface is in Russian. Select **Демо** to explore the analysis tools without hardware. The remote panel requires a live connection. For actual measurements, start RusXray, click **Обновить** (refresh), choose the newly appearing COM port and click **Подключить** (connect). Close any serial monitor using that port. The update drive and the run-time serial port are different modes.
 
 Open **Пульт** (remote) → **Осциллограф** (scope). The left area shows periodic LCD snapshots. The middle area sends key presses to the current firmware screen. The right area reads and edits the scope setup. **Считать** fetches current values and discards unsubmitted edits. **Применить + RUN** applies all fields together and starts a fresh capture. Save a stopped trace before doing this.
 
@@ -60,7 +66,7 @@ Open **Пульт** (remote) → **Осциллограф** (scope). The left ar
 
 **Try it offline.** Click «Пример CAN» for a three-frame example. Frame two reports 1726 rpm and frame three is an unacknowledged RTR. [Profiles and limitations](../docs/GUIDE.md#bus19).
 
-![Studio 2.0.1 CAN example](../docs/images/studio-can.png)
+![Studio 3.0 CAN example](../docs/images/studio-can.png)
 - **Storage.** **Запись** stores incoming measurement packets in JSONL. **Открыть** loads them. The viewer keeps the latest 2,000 frames, 100,000 readings of the current series and 10,000 log lines. Export a plot to CSV, a report to TXT or the window to PNG.
 
 ## Reporting a problem

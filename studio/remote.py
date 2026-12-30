@@ -72,6 +72,25 @@ def btn(label, fn):
     return b
 
 
+THEMES = {
+    "Aurora": "Аврора",
+    "Daylight": "Дневная",
+    "Iris": "Ирис",
+    "Polar": "Полярная",
+    "Light": "Светлая",
+    "eInk": "Бумага",
+    "Night": "Ночная",
+    "Phosphor": "Фосфор",
+    "Bluesky": "Небо",
+    "Orange": "Апельсин",
+    "Gold": "Золотая",
+    "Halloween": "Хэллоуин",
+    "Xmas": "Праздник",
+    "Moss": "Мох",
+    "DMM": "Мультиметр",
+}
+
+
 class Panel(QWidget):
     def __init__(self, win):
         super().__init__()
@@ -104,6 +123,21 @@ class Panel(QWidget):
         left.addWidget(self.view, 1)
         self.stamp = QLabel()
         left.addWidget(self.stamp)
+        self.theme = QComboBox()
+        self.theme.setPlaceholderText("Выберите тему")
+        for code, label in THEMES.items():
+            self.theme.addItem(f"{label} · {code}", code)
+        self.preview_theme = btn("Примерить", self.apply_theme)
+        self.theme_row = QWidget()
+        colors = QHBoxLayout(self.theme_row)
+        colors.setContentsMargins(0, 0, 0, 0)
+        colors.addWidget(QLabel("Тема меню"))
+        colors.addWidget(self.theme, 1)
+        colors.addWidget(self.preview_theme)
+        self.theme_row.setToolTip(
+            "Откройте главное меню прибора. Тема действует до перезапуска. Сохранить можно в настройках DST-210."
+        )
+        left.addWidget(self.theme_row)
         mid = QVBoxLayout()
         grid.addLayout(mid, 3)
         mid.addWidget(QLabel("Кнопки прибора"))
@@ -211,7 +245,16 @@ class Panel(QWidget):
         form.addStretch()
         self.clear()
 
+    def apply_theme(self):
+        if self.at_menu and self.has_themes and self.theme.currentData():
+            self.request("theme", name=self.theme.currentData(), preview=1)
+            self.nextlcd = time.monotonic() + 0.2
+
     def clear(self):
+        self.at_menu = False
+        self.has_themes = False
+        self.theme.setCurrentIndex(-1)
+        self.theme_row.hide()
         self.support = False
         self.scope = False
         self.dirty = False
@@ -237,6 +280,7 @@ class Panel(QWidget):
             b.setEnabled(enabled)
         self.keys[-1].setEnabled(enabled and self.support)
         self.snap.setEnabled(enabled and not self.busy)
+        self.theme_row.setEnabled(enabled and self.at_menu)
         self.box.setEnabled(
             enabled and self.scope and self.support and w.fast and not w.capture and not w.sweep
         )
@@ -322,8 +366,14 @@ class Panel(QWidget):
         if t == "hello":
             self.clear()
             self.support = "ctl18" in m.get("caps", [])
+            self.has_themes = {"lcd30", "theme"}.issubset(m.get("caps", []))
+            self.theme_row.setVisible(self.has_themes)
             self.view.setText("Ожидание экрана DST-210")
+        if t == "theme" and self.has_themes:
+            self.theme.setCurrentIndex(self.theme.findData(m.get("name")))
         if t == "state":
+            self.at_menu = m.get("app") == "menu"
+            self.theme_row.setEnabled(self.at_menu)
             new = m.get("view") == "scope" or m.get("app") == "scope"
             if new != self.scope:
                 self.last = {}
@@ -338,6 +388,10 @@ class Panel(QWidget):
                 self.summary.setText("Прямые настройки требуют 1.8")
         if t == "ack" and m.get("id") in self.req:
             cmd = self.req.pop(m["id"])
+            if cmd == "theme" and m.get("ok"):
+                self.win.note.setText(
+                    "Тема применена до перезапуска. Сохранить можно в настройках прибора."
+                )
             if not m.get("ok"):
                 self.win.note.setText("Прибор отклонил команду " + cmd)
                 if cmd == "screen":

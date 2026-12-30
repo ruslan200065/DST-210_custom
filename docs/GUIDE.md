@@ -4,23 +4,23 @@
 
 ## 1. Check the target
 
-RusXray 2.2 beta 2 is for the **FNIRSI DST-210 with 1 MB flash**. The update combines the V0.2.0 factory application and RusXray. The USB controls and firmware have been tested with software fixtures only. Keep the original FNIRSI update available for rollback. If the hardware or flash capacity is uncertain, do not flash the update.
+RusXray 3.0 beta 1 is for the **FNIRSI DST-210 with 1 MB flash**. The update combines the V0.2.0 factory application and RusXray. The USB controls and firmware have been tested with software fixtures only. Keep the original FNIRSI update available for rollback. If the hardware or flash capacity is uncertain, do not flash the update.
 
 > [!WARNING]
 > Disconnect probes and external circuits before updating. For USB use, start with an isolated, battery-powered low-voltage circuit. Verify that the PC, generator and circuit can share a ground. Do not use USB with mains-referenced nodes, unknown potentials or the primary side of power supplies. The software cannot change the safety rating of an instrument.
 
 ## 2. Install or restore
 
-Both images contain the same RusXray 2.2 beta 2. Choose **one** file for a DST-210 with **1 MB** of flash. The difference appears when you boot FNIRSI V0.2.0 without holding RUN.
+Both images contain the same RusXray 3.0 beta 1. Choose **one** file for a DST-210 with **1 MB** of flash. The difference appears when you boot FNIRSI V0.2.0 without holding RUN.
 
 | Firmware | Factory menu |
 |---|---|
-| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | Original languages and font bitmaps are unchanged. |
-| [Русский + · RU_PLUS_R2](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin) | Select the first language entry for 97 Russian text replacements in place of Chinese. R2 aligns 109 shared Cyrillic glyphs across four font sizes. |
+| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1.bin) | Original languages and font bitmaps are unchanged. |
+| [Русский + · RU_PLUS_V3](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1_RU_PLUS_V3.bin) | Unified fonts, large digits and 97 Russian text entries in place of Chinese. |
 
 Your language selection stays unchanged. Embedded artwork is preserved. Cyrillic rendering and label widths still need verification on a physical display.
 
-1. Download the [beta assets](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2). Check the file hashes against **SHA256SUMS.txt**.
+1. Download the [beta assets](https://github.com/ruslan200065/DST-210_custom/releases/tag/v3.0.0-beta.1). Check the file hashes against **SHA256SUMS.txt**.
 2. With the instrument off, connect a USB data cable to a Windows PC. Hold **MODE** while powering on. Look for *Firmware Upgrade* and the *DST-210* drive.
 3. Copy **the selected BIN** into the drive’s **Upgrade file** folder using Explorer. Wait for the unit to finish and power off. Only use the combined image.
 4. Hold **RUN** while powering on to start RusXray. A normal power-on starts the factory application. To restore the original firmware, repeat the update procedure using the unmodified FNIRSI update file for your unit.
@@ -162,6 +162,6 @@ On page **5/5**, open **29** for automatic Classic CAN search or **30** to start
 
 ---
 
-[Optional USB companion · Studio 2.0.1](../studio/README.md)
+[Optional USB companion · Studio 3.0](../studio/README.md)
 
 [USB display from Studio](MCP.md#lcd20)

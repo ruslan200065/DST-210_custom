@@ -1,14 +1,14 @@
-# RusXray Studio 2.0.1 · AI agents over MCP
+# RusXray Studio 3.0 · AI agents over MCP
 
-[Back to firmware](../README.md) · [Русский](MCP.ru.md) · [Download Studio + MCP](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/RusXrayStudio201-MCP-win64.zip)
+[Back to firmware](../README.md) · [Русский](MCP.ru.md) · [Download Studio + MCP](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/RusXrayStudio30-MCP-win64.zip)
 
-Start offline on Windows x64 using Demo. For hardware measurements use RusXray 2.2 beta 2 on a DST-210. The PC-rendered LCD requires firmware 2.0 or later with lcd20 capability.
+Start offline on Windows x64 using Demo. For hardware measurements use RusXray 3.0 beta 1 on a DST-210. The PC-rendered LCD requires firmware 2.0 or later with lcd20 capability.
 
 <a id="panel22"></a>
 
 ## Display modes and weak signals
 
-1. Install 2.2 and launch Studio 2.0.1. Select **ПК → экран → Авто • режим прибора** and enable uploads. Firmware 2.0 and 2.1 retain scope RUN only. Menu and settings stay local.
+1. Install 3.0 and launch Studio 3.0. Select **ПК → экран → Авто • режим прибора** and enable uploads. Firmware 2.0 and 2.1 retain scope RUN only. Menu and settings stay local.
 2. Studio switches to automatic layouts on mode changes. Supported modes are scope RUN, DMM, logger, UART tester, CAN, decoder, FFT, power, faults, events, generator, capacitance and RC tester. DMM statistics cover up to 500 same-series readings. Generator graphics show settings. Use a separate capture to measure actual output. Event summaries can miss rapid changes.
 3. Tap **OK** to flip pages with a button. **MODE** returns control to the device. Without updates, the local screen returns after about three seconds. Select generator mode locally. Start output and RC excitation locally. The device retains its local display during RC excitation. MCP cannot start generation.
 4. Start guided testing in DMM or scope RUN. Enable MCP control and the separate physical OK checkbox in the display dialog. Check both probe locations, mode and limits in Studio. Only after placing probes, press OK on the meter for the displayed step. Long or unsupported labels require Studio confirmation. Use OK to page through final hypotheses and checks.
@@ -18,20 +18,20 @@ Start offline on Windows x64 using Demo. For hardware measurements use RusXray 2
 
 **Designer.** New widgets include dial, ring, led, table, waterfall, component (R/C/RC), button, seven, notice and scroll. Use reading for the active quantity, peak-to-peak voltage on the scope. The rolling waveform shows envelopes of separate frames with gaps between acquisitions. Allow several frames for the waterfall to fill.
 
-![Demo](images/studio20.png)
+![Demo](images/designer3.png)
 
 ## Color LCD 2.1
 
 Open the designer, load «Цветной сигнал» or signal21.json, choose a widget and color, then click «Обновить блок» and «Применить в Studio». Enable transmission in RUN. Auto bars are green within range, yellow within 10% of the span from either boundary and red outside. Clipped values and bars turn red. Auto result colors follow the inspection outcome. Probe hints have selectable colors. Studio’s «Стаб. Y» sets a minimum scope span of 16 USB steps. Turn it off to magnify weak signals. CSV and measurements stay unchanged.
 
-Check `status.lcd_color` and set `color` per widget in `display_preview`. Inspect the image, then call `display_build` with the same widgets. Verify `lcd_frames`, `lcd_failed` and `device_screen`. The `lcd_tiles` counter tracks acknowledged tiles. Firmware 2.0 retains horizontal theme bands. Supported colors are **auto**, white, mint, cyan, blue, indigo, violet, pink, red, orange, yellow, lime, green, silver, steel, sand, ice.
+With `status.lcd30`, choose from 64 inks and four backgrounds. Set `color` and `background` (auto, dark, navy, pine, grape). See the `display_preview` schema for names. Check the PNG before sending the same widgets to `display_build`. Verify `lcd_frames`, `lcd_failed` and `device_screen`. Auto FFT and waterfall colors indicate level. The peaks widget requires 16 × 3 or taller. For LCD21, Studio maps colors to the nearest of 16 inks.
 
 ![Demo](images/signal21.png)
 
 ## Setup
 
-1. Extract **RusXrayStudio201.exe** and **RusXrayMCP.exe** together in a permanent directory. Verify SHA-256. Both files are unsigned.
-2. Launch **RusXrayStudio201.exe**. Choose **Демо**, open an archive or connect to a DST-210. Studio owns the serial port.
+1. Extract **RusXrayStudio30.exe** and **RusXrayMCP.exe** together in a permanent directory. Verify SHA-256. Both files are unsigned.
+2. Launch **RusXrayStudio30.exe**. Choose **Демо**, open an archive or connect to a DST-210. Studio owns the serial port.
 3. Click **ИИ · MCP**. **Копировать для Codex** copies TOML with the actual executable path. Add it once to **%USERPROFILE%\.codex\config.toml**, replacing any existing rusxray block. For another stdio client, click **Копировать JSON** and merge the rusxray entry into mcpServers. [Codex MCP setup](https://developers.openai.com/codex/mcp)
 4. Restart or reload the client. It launches RusXrayMCP.exe. Regenerate configuration if you move the files.
 5. Tick the first checkbox for reading. A separate checkbox permits mode and scope changes over USB. Save important captures first. The main window button shows the current access level.
@@ -57,7 +57,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 ## PC-rendered LCD
 
-1. Install RusXray 2.2 beta 2 and extract both Studio 2.0.1 EXEs. Connect to the device COM port, open scope RUN and turn off the generator.
+1. Install RusXray 3.0 beta 1 and extract both Studio 3.0 EXEs. Connect to the device COM port, open scope RUN and turn off the generator.
 2. Click **ПК → экран**. Demo works for preview. Choose scope, FFT, trend over the last 154 updates or large digits. Select two metrics. Trend tracks the first one. Plots auto-scale. FFT shows the top 65 dB relative to peak up to half the sample rate.
 3. For custom artwork choose **Моё изображение** and open a local PNG or BMP. Use bright lines on black. Studio preserves the aspect ratio. PNG and BMP remain monochrome. Widget colors apply in the designer.
 4. Tick **Передавать на DST-210**. The counter shows accepted frames. Untick to stop. Closing the preview keeps uploads running. Stopping RUN, enabling OUT or losing screen updates for about three seconds restores the RusXray scope. Keep the original FNIRSI image for rollback.
@@ -75,7 +75,7 @@ The operator handles probe placement, attenuation and the physical meter setting
 
 ## LCD designer
 
-On RusXray 2.2 beta 2 update both Windows programs. Copy the MCP configuration again if the server moved. Check that the client lists 23 tools. Preview is available in Demo without USB.
+On RusXray 3.0 beta 1 update both Windows programs. Copy the MCP configuration again if the server moved. Check that the client lists 26 tools. Preview is available in Demo without USB.
 
 1. Select **ПК → экран → Конструктор экрана**, choose a template and click **Загрузить шаблон**. **Открыть** loads a JSON file such as the included inspection.json.
 2. Select a widget in the list or on the canvas. Drag to move or pull its bottom right corner to resize. Use **Обновить блок** to commit field edits before selecting another widget. Leave at least 4 × 1 cells free before adding a widget.
@@ -108,7 +108,7 @@ On RusXray 2.2 beta 2 update both Windows programs. Copy the MCP configuration a
 
 ![Two voltages compared and an upcoming ripple check](images/board-step.png)
 
-**For a real board** use both 2.0 executables. The client launches the server. Check that 23 tools are listed. Connect USB in Studio and enable reading and control under **ИИ · MCP**. Your external MCP agent plans the inspection. No model or API key is bundled. Supply the schematic or verified test points, tolerances and symptoms.
+**For a real board** use both 3.0 executables. The client launches the server. Check that 26 tools are listed. Connect USB in Studio and enable reading and control under **ИИ · MCP**. Your external MCP agent plans the inspection. No model or API key is bundled. Supply the schematic or verified test points, tolerances and symptoms.
 
 > Inspect my board through RusXray. Start with status and board_start. Use the attached schematic and symptoms. Only use confirmed test points and limits. Ask me about missing information. Explain both probe locations and the reason for each measurement. Call board_step for one point at a time and wait for my confirmation in Studio. Call board_status, compare against earlier results and choose the next check. Use frame_id to inspect the scope graph. Finish with board_finish, linking each possible cause to measured step numbers and a verification.
 
@@ -122,7 +122,7 @@ On RusXray 2.2 beta 2 update both Windows programs. Copy the MCP configuration a
 
 **Agent parameters.** board_step supports dc_v (DMM), mean_v (DC mean), ripple_vpp (AC peak-to-peak), amplitude_vpp (DC peak-to-peak) and peak_hz (dominant FFT bin, DC coupling). Limits use volts or hertz. The peak may be a harmonic. Unreliable peaks require a repeat with a different range or timebase. Studio does not infer nominal values from photos.
 
-## 23 tools
+## 26 tools
 
 | Tool | Result |
 | --- | --- |
@@ -139,6 +139,9 @@ On RusXray 2.2 beta 2 update both Windows programs. Copy the MCP configuration a
 | scope_action | Run, stop, single or autoset |
 | configure_scope | Apply full setup and run, including timebase, range, coupling, trigger, persistence and cursors |
 | input_analysis | Pickup advisory, harmonics and baseline match |
+| measure_window | Inclusive sample range, time, extrema, RMS and clipping |
+| spectrum_peaks | Up to 16 local FFT peaks in Hz and peak volts, Hann window, DC excluded |
+| compare_frames | Statistical differences and setting changes for two independent captures |
 | panel_data | Mode, page, age and telemetry |
 | display_auto | Restore automatic pages |
 | display_preview | Returns a PNG without publishing |

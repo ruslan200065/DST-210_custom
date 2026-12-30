@@ -6,12 +6,12 @@
 
 ### Кастомная прошивка для FNIRSI DST-210
 
-![RusXray 2.2 beta 2](https://img.shields.io/badge/firmware-2.2_beta_2-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 3.0 beta 1](https://img.shields.io/badge/firmware-3.0_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
+**[Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1_RU_PLUS_V3.bin)** &nbsp; · &nbsp; [Установка и откат](docs/GUIDE.ru.md) &nbsp; · &nbsp; [Релиз и контрольные суммы](https://github.com/ruslan200065/DST-210_custom/releases/tag/v3.0.0-beta.1)
 
 </div>
 
@@ -21,7 +21,7 @@
 
 | 1/5 · Измерения | 25 · Напряжение и пульсации |
 | :---: | :---: |
-| ![1/5 · Измерения](docs/images/measure.png) | ![25 · Напряжение и пульсации](docs/images/power.png) |
+| ![1/5 · Измерения](docs/images/ui3-menu.png) | ![25 · Напряжение и пульсации](docs/images/power.png) |
 
 *Изображения экранов 320 × 240 получены из кода отрисовки прошивки на тестовых данных. Это симуляция интерфейса прибора.*
 
@@ -30,16 +30,24 @@
 
 ## Какой BIN выбрать
 
-Оба варианта содержат одинаковую RusXray 2.2 beta 2. Выберите **один** файл для DST-210 с **1 МБ** памяти. Разница видна при обычном запуске FNIRSI V0.2.0 без RUN.
+Оба варианта содержат одинаковую RusXray 3.0 beta 1. Выберите **один** файл для DST-210 с **1 МБ** памяти. Разница видна при обычном запуске FNIRSI V0.2.0 без RUN.
 
 | Прошивка | Что изменится в штатном меню |
 |---|---|
-| [Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | Все языки сохранены. Шрифты FNIRSI не меняются. |
-| [Русский + · RU_PLUS_R2](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin) | В настройках языка выберите первый пункт вместо китайского. Заменены 97 текстовых позиций. В R2 выровнены 109 знаков общей кириллической гарнитуры в четырёх размерах. |
+| [Стандартная · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1.bin) | Все языки сохранены. Шрифты FNIRSI не меняются. |
+| [Русский + · RU_PLUS_V3](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1_RU_PLUS_V3.bin) | Новый общий шрифт, крупные цифры и 97 подписей на русском вместо китайского. |
 
 Выбранный язык не меняется автоматически. Встроенные изображения сохранены. Кириллицу и ширину надписей на самом дисплее ещё предстоит проверить.
 
-В прошивке обновили обработку кнопок и переключение режимов. Studio 2.0.1 повторно использует расчёт FFT для графика, экрана прибора и MCP. Исходные отсчёты сохраняются без порога по амплитуде. [Сборка и тесты](docs/REFACTOR.md)
+**Что нового в версии 3**
+
+- В меню удерживайте **OK** для добавления в избранное, **MODE** для открытия списка. Шесть мест до выключения. **AUTO** показывает справку для каждого из 30 режимов.
+- Пункт **12 → Тема** добавляет Аврору, День и Ирис. Нажмите OK для сохранения. В пунктах 08–10 появились расчёты мощности, делителя и резистора LED по E24.
+- В **Studio 3** выделите участок A–B, посмотрите статистику и сохраните отсчёты в CSV. В конструкторе теперь 64 цвета и 4 фона. MCP поддерживает 26 инструментов.
+
+[Меню и кнопки](docs/UI3.md) · [Сравнение шрифтов](docs/FONT3.md) · [Графики Studio](docs/STUDIO3.md)
+
+![FNIRSI V0.2.0 · RU_PLUS_V3](docs/images/font3.png)
 
 ## Установка и первый запуск
 
@@ -53,7 +61,7 @@
 
 ### Экран с ПК через USB
 
-**Новое в 2.2** · Откройте **ПК → экран → Авто** в Studio 2.0.1. При переключении режима меняются показания и графики. Короткое нажатие **OK** листает страницы с кнопкой, **MODE** возвращает локальное управление. Как и прежде, прибор работает автономно без Studio.
+**Автоматический экран** · Откройте **ПК → экран → Авто** в Studio 3.0. При переключении режима меняются показания и графики. Короткое нажатие **OK** листает страницы с кнопкой, **MODE** возвращает локальное управление. Как и прежде, прибор работает автономно без Studio.
 
 | Мультиметр | Питание |
 | :---: | :---: |
@@ -106,11 +114,11 @@
 
 ## Дополнение для Windows
 
-**RusXray Studio 2.0.1** добавляет пульт по USB, длительную запись, сравнение с эталоном и экспорт. Для установки прошивки и автономной работы программа не нужна.
+**RusXray Studio 3.0** добавляет пульт по USB, длительную запись, сравнение с эталоном и экспорт. Для установки прошивки и автономной работы программа не нужна.
 
 [Руководство и скриншоты Studio](studio/README.ru.md) · [USB](docs/USB.md)
 
-**[Studio 2.0.1 и MCP для Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/RusXrayStudio201-MCP-win64.zip)** · [Как подключить ИИ-агента](docs/MCP.ru.md)
+**[Studio 3.0 и MCP для Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/RusXrayStudio30-MCP-win64.zip)** · [Как подключить ИИ-агента](docs/MCP.ru.md)
 
 С разрешения оператора агент может переключить режим, настроить осциллограф, прочитать мультиметр и сопоставить осциллограмму со спектром одного кадра.
 
@@ -118,7 +126,9 @@
 
 **[Конструктор экранов](docs/MCP.ru.md#designer)** позволяет собрать свой экран вручную или через MCP. На одном дисплее помещаются измерения, графики и подсказки для щупов. На иллюстрации ниже показаны условные точки учебной схемы.
 
-![Studio LCD preview](docs/images/lcd-demo.png)
+![Studio 3 · A–B](docs/images/studio3-cursors.png)
+
+![Studio LCD preview](docs/images/designer3.png)
 
 ## Исходники и авторство
 

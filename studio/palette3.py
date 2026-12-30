@@ -1,0 +1,83 @@
+"""Shared Studio/MCP LCD palette. Keep indices 0..15 identical to LCD21."""
+
+from typing import Literal
+
+# Indexed by bits 0..5 of the brush. Keep RGB565 distinct and legible on dark fills.
+SWATCHES = [
+    ("white", "Белый", "ffffff"),
+    ("mint", "Мятный", "50efd1"),
+    ("cyan", "Голубой", "41d8ff"),
+    ("blue", "Синий", "599bff"),
+    ("indigo", "Индиго", "91a0ff"),
+    ("violet", "Фиолетовый", "ce93ff"),
+    ("pink", "Розовый", "ff82d5"),
+    ("red", "Красный", "ff6571"),
+    ("orange", "Оранжевый", "ff934e"),
+    ("yellow", "Жёлтый", "ffdb54"),
+    ("lime", "Лайм", "b6f456"),
+    ("green", "Зелёный", "55ed88"),
+    ("silver", "Серебро", "c5d5e9"),
+    ("steel", "Стальной", "92a9c5"),
+    ("sand", "Песочный", "e1b688"),
+    ("ice", "Ледяной", "80ffef"),
+    ("polar", "Полярный", "d8f6ff"),
+    ("sky", "Небесный", "84ccff"),
+    ("pool", "Лазурь", "14bfff"),
+    ("azure", "Васильковый", "70adff"),
+    ("iris", "Ирис", "9c92ff"),
+    ("lilac", "Сиреневый", "c0afff"),
+    ("lavender", "Лавандовый", "e4cdff"),
+    ("lily", "Лилия", "fce4ff"),
+    ("plum", "Орхидея", "de82f8"),
+    ("fuchsia", "Фуксия", "ff67ec"),
+    ("blush", "Румянец", "ffbde2"),
+    ("rose", "Роза", "ff8aaf"),
+    ("berry", "Ягодный", "ff5385"),
+    ("coral", "Коралл", "ff8072"),
+    ("salmon", "Лососевый", "ffa18b"),
+    ("peach", "Персиковый", "ffccb0"),
+    ("flame", "Пламя", "ff7840"),
+    ("tangerine", "Мандарин", "ffab3d"),
+    ("honey", "Медовый", "ffc166"),
+    ("amber", "Янтарь", "ffbf12"),
+    ("gold", "Золотой", "ffee36"),
+    ("lemon", "Лимон", "fff790"),
+    ("cream", "Кремовый", "ffebc5"),
+    ("ivory", "Слоновая кость", "fffbe1"),
+    ("leaf", "Листва", "8ad251"),
+    ("pear", "Груша", "d8ee42"),
+    ("chartreuse", "Шартрез", "bfff12"),
+    ("pistachio", "Фисташка", "d6ffa3"),
+    ("spring", "Весна", "6aff50"),
+    ("grass", "Трава", "43dc63"),
+    ("sage", "Шалфей", "98d4ae"),
+    ("emerald", "Изумруд", "16dc93"),
+    ("foam", "Пена", "c7ffed"),
+    ("aqua", "Аквамарин", "8fffc6"),
+    ("sea", "Морская волна", "10edb8"),
+    ("teal", "Бирюзовый", "26c8b7"),
+    ("lagoon", "Лагуна", "0dcedb"),
+    ("laser", "Лазерный", "19fffa"),
+    ("frost", "Иней", "a0f4ff"),
+    ("glacier", "Ледник", "79d8ec"),
+    ("snow", "Снег", "f4f8ff"),
+    ("mist", "Туман", "c5c8cf"),
+    ("slate", "Сланец", "91bbcc"),
+    ("dusk", "Сумерки", "a39bc0"),
+    ("opal", "Опал", "b9d1c8"),
+    ("clay", "Глина", "d59a87"),
+    ("bronze", "Бронза", "dca35f"),
+    ("linen", "Лён", "dbcebe"),
+]
+FILLS = [
+    ("dark", "Ночной", "081018"),
+    ("navy", "Чернильный", "102844"),
+    ("pine", "Хвойный", "083430"),
+    ("grape", "Сливовый", "301c3c"),
+]
+NAMES = [row[0] for row in SWATCHES]
+HEX = [row[2] for row in SWATCHES]
+LABELS = {"auto": "Авто", **{n: t for n, t, _ in SWATCHES}}
+BACKGROUNDS = {"auto": "Авто", **{n: t for n, t, _ in FILLS}}
+InkName = Literal[*LABELS]
+FillName = Literal[*BACKGROUNDS]

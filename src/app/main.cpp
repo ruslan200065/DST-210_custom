@@ -1410,6 +1410,10 @@ static bool command(const char* what, const char* line) {
     // app drawn again in it, and sent back as the theme message. Not kept in
     // flash (Settings keeps it); not in USB Sender (the port is its own).
     if (!strcmp(what, "theme")) {
+        // Studio preview never re-enters a measurement if the user left the menu.
+        const bool preview = Link::fieldNum(line, "preview", 0) == 1;
+        if (preview && app != APP_MENU)
+            return false;
         char name[12] = "";
         Link::field(line, "name", name, sizeof(name));
         if (app == APP_TTL)
@@ -1417,7 +1421,10 @@ static bool command(const char* what, const char* line) {
         for (uint8_t i = 0; i < Theme::count(); i++)
             if (!strcasecmp(name, Theme::LIST[i].name)) {
                 Theme::idx = i;
-                go(app);
+                if (preview)
+                    Menu::draw(tft);
+                else
+                    go(app);
                 return true;
             }
         return false;

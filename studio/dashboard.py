@@ -4,8 +4,11 @@ import math
 import textwrap
 
 import numpy as np
-from color21 import LABELS, ink
+
+from color21 import LABELS, brushes
 from engine import decode, frame_spectrum, volts
+from measure3 import spectrum_report
+from palette3 import BACKGROUNDS
 from pixel17 import GLYPHS, bitmap, write
 from widgets22 import EXTRA, paint
 
@@ -30,7 +33,9 @@ METRICS = {
 }
 TYPES.update(EXTRA)
 METRICS["reading"] = "Показание"
-FIELDS = dict(color="auto", x=0, y=0, w=16, h=2, text="", metric="vpp", low=0, high=5)
+FIELDS = dict(
+    background="auto", color="auto", x=0, y=0, w=16, h=2, text="", metric="vpp", low=0, high=5
+)
 
 
 def item(kind, x, y, w, h, **kwargs):
@@ -57,6 +62,7 @@ def validate(items):
         )
         b = {**FIELDS, **raw}
         k = b.get("kind")
+        require(type(b["background"]) is str and b["background"] in BACKGROUNDS, "Неизвестный фон")
         require(type(b["color"]) is str and b["color"] in LABELS, "Неизвестный цвет")
         require(
             type(k) is str and type(b["metric"]) is str and k in TYPES and b["metric"] in METRICS,
@@ -96,6 +102,8 @@ def validate(items):
             )
             if k in ("dial", "ring", "led"):
                 require(b["low"] < b["high"], "Нужен диапазон")
+            if k == "peaks":
+                require(w == 16 and h >= 3, "Пикам FFT нужна полная ширина и не менее 3 строк")
             if k == "component":
                 require(s.upper() in ("", "R", "C", "RC"), "Компонент R, C или RC")
             if k == "button":
@@ -168,7 +176,7 @@ def graph(img, z, fft, step=0):
     if not len(z):
         return
     h, w = img.shape
-    hi, lo = float(max(z)), float(min(z))
+    hi, lo = float(np.max(z)), float(np.min(z))
     if step and hi - lo < 16 * step:
         mid = round((hi + lo) / (2 * step)) * step
         hi, lo = mid + 8 * step, mid - 8 * step
@@ -179,22 +187,25 @@ def graph(img, z, fft, step=0):
         lo = hi - 65
     img[1 :: max(5, h // 3), 2::12] = 255
     pts = np.clip(np.rint(1 + (hi - z) * (h - 3) / (hi - lo)), 1, h - 2).astype(int)
-    last = None
-    for x in range(w):
-        i = x * len(z) // w
-        part = pts[i : max(i + 1, (x + 1) * len(z) // w)]
-        low, high = part.min(), part.max()
-        if fft:
-            high = h - 2
-        elif last is not None:
-            low, high = min(last, low), max(last, high)
-        img[low : high + 1, x] = 255
-        last = part[-1]
+    # Preserve the min and max in every column, even for one-sample spikes.
+    idx = np.arange(w) * len(z) // w
+    low = np.minimum.reduceat(pts, idx)
+    high = np.maximum.reduceat(pts, idx)
+    if fft:
+        high[:] = h - 2
+    else:
+        previous = pts[np.maximum(idx[:-1], idx[1:] - 1)]
+        low[1:] = np.minimum(low[1:], previous)
+        high[1:] = np.maximum(high[1:], previous)
+    rows = np.arange(h)[:, None]
+    img[(rows >= low) & (rows <= high)] = 255
 
 
 def render(items, m, history, result=None, probe=None, inks=None, measured=None, ctx=None):
     vals, wave, fft, clip = measured if measured is not None else measure(m)
     ctx = ctx or {}
+    if len(wave) and any(b["kind"] == "peaks" for b in items):
+        ctx = dict(ctx, peaks=spectrum_report(m, 6)["peaks"], clipped=clip)
     vals = dict(vals)
     if ctx.get("reading") is not None:
         vals["reading"] = ctx["reading"]
@@ -205,7 +216,7 @@ def render(items, m, history, result=None, probe=None, inks=None, measured=None,
         x, y, w, h = b["x"] * 10, b["y"] * 8, b["w"] * 10, b["h"] * 8
         k, key, s = b["kind"], b["metric"], b["text"].upper()
         if inks is not None:
-            inks[y // 8 : (y + h) // 8, x // 5 : (x + w) // 5] = ink(b, vals, clip, result)
+            brushes(inks[y // 8 : (y + h) // 8, x // 5 : (x + w) // 5], b, vals, clip, result, ctx)
         box = img[y : y + h, x + 1 : x + w - 1]
         width = w - 2
 
@@ -345,9 +356,19 @@ TEMPLATES = {
         item("seven", 0, 5, 16, 5, text="РАЗМАХ"),
         item("button", 0, 10, 16, 2),
     ],
+    "Пики спектра": [
+        item("fft", 0, 0, 16, 6),
+        item("peaks", 0, 6, 16, 6),
+    ],
+    "Контроль линии": [
+        item("text", 0, 0, 16, 2, text="ЛИНИЯ 3.3 В", color="frost", background="navy"),
+        item("bar", 0, 2, 8, 4, metric="mean", low=3.135, high=3.465, background="pine"),
+        item("value", 8, 2, 8, 4, metric="ac", color="lemon", background="grape"),
+        item("scope", 0, 6, 16, 6, color="sea", background="dark"),
+    ],
     "Спектр и водопад": [
-        item("fft", 0, 0, 16, 5, color="yellow"),
-        item("waterfall", 0, 5, 16, 7, color="mint"),
+        item("fft", 0, 0, 16, 5),
+        item("waterfall", 0, 5, 16, 7),
     ],
     "Мультиметр": [
         item("seven", 0, 0, 16, 6, metric="reading"),

@@ -3,10 +3,8 @@
 import json
 from pathlib import Path
 
-from color21 import HEX, LABELS
-from dashboard import METRICS, TEMPLATES, TYPES, item, validate
 from PySide6.QtCore import QRect, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -19,8 +17,58 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPushButton,
     QSpinBox,
+    QToolTip,
     QVBoxLayout,
+    QWidget,
 )
+
+from dashboard import METRICS, TEMPLATES, TYPES, item, validate
+from palette3 import BACKGROUNDS, FILLS, HEX, LABELS
+
+
+class Swatches(QWidget):
+    """The combo box provides names and keyboard navigation. This strip allows direct selection."""
+
+    def __init__(self, editor):
+        super().__init__(editor)
+        self.editor = editor
+        self.setFixedSize(640, 40)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName("64 цвета. Выбор клавиатурой доступен в поле Цвет.")
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        selected = self.editor.inputs["color"].currentIndex() - 1
+        for index, color in enumerate(HEX):
+            x, y = index % 32 * 20, index // 32 * 20
+            if index == selected:
+                painter.setPen(QColor("#ffffff"))
+                painter.drawRect(x, y, 19, 19)
+                painter.fillRect(x + 4, y + 4, 12, 12, QColor("#" + color))
+            else:
+                painter.fillRect(x + 2, y + 2, 16, 16, QColor("#" + color))
+        painter.end()
+
+    def at(self, event):
+        return 1 + int(event.position().x()) // 20 + 32 * (int(event.position().y()) // 20)
+
+    def mouseMoveEvent(self, event):
+        i = self.at(event)
+        if 1 <= i <= len(HEX):
+            title = self.editor.inputs["color"].itemText(i)
+            QToolTip.showText(
+                event.globalPosition().toPoint(),
+                f"{title}   #{HEX[i - 1].upper()}   •   ПКМ  Авто",
+                self,
+            )
+
+    def mousePressEvent(self, event):
+        if event.button() not in (Qt.LeftButton, Qt.RightButton):
+            return
+        i = self.at(event) if event.button() == Qt.LeftButton else 0
+        self.editor.inputs["color"].setCurrentIndex(i)
+        self.editor.commit()
 
 
 class Canvas(QLabel):
@@ -102,6 +150,8 @@ class Editor(QDialog):
         left.addWidget(
             QLabel("Перемещайте блок мышью. Тяните за правый нижний угол для изменения размера.")
         )
+        self.swatches = Swatches(self)
+        left.addWidget(self.swatches)
         self.message = QLabel()
         self.message.setWordWrap(True)
         self.message.setTextFormat(Qt.PlainText)
@@ -125,6 +175,7 @@ class Editor(QDialog):
             ("kind", "Блок", TYPES),
             ("metric", "Данные", METRICS),
             ("color", "Цвет", LABELS),
+            ("background", "Фон", BACKGROUNDS),
         ]:
             w = QComboBox()
             for code, name in choices.items():
@@ -132,6 +183,10 @@ class Editor(QDialog):
             if key == "color":
                 for i, c in enumerate(HEX, 1):
                     w.setItemData(i, QColor("#" + c), Qt.DecorationRole)
+            if key == "background":
+                for i, (_, _, color) in enumerate(FILLS, 1):
+                    w.setItemData(i, QColor("#" + color), Qt.DecorationRole)
+            w.setMaxVisibleItems(12)
             self.inputs[key] = w
             form.addRow(label, w)
         self.inputs["text"] = QLineEdit()
@@ -151,6 +206,9 @@ class Editor(QDialog):
                 self.inputs[key] = w
                 r.addWidget(w, 1)
         self.inputs["kind"].currentIndexChanged.connect(self.fields)
+        self.inputs["color"].currentIndexChanged.connect(lambda *_: self.swatches.update())
+        for field in ("color", "background"):
+            self.inputs[field].activated.connect(lambda *_: self.commit())
         self.list.currentRowChanged.connect(self.select)
         button(side, "Обновить блок", self.commit)
         foot = row(layout)
@@ -160,6 +218,18 @@ class Editor(QDialog):
         button(foot, "Применить в Studio", self.apply)
         foot.itemAt(3).widget().setObjectName("go")
         self.draft = []
+        self.back = []
+        self.ahead = []
+        self.undo_edit = QPushButton("Назад")
+        self.redo_edit = QPushButton("Повтор")
+        for index, (action, reverse, key) in enumerate(
+            [(self.undo_edit, False, "Ctrl+Z"), (self.redo_edit, True, "Ctrl+Y")]
+        ):
+            action.setToolTip(key + "   •   Правки черновика")
+            action.setAutoDefault(False)
+            action.clicked.connect(lambda _, r=reverse: self.move_history(r))
+            QShortcut(QKeySequence(key), self, activated=lambda r=reverse: self.move_history(r))
+            foot.insertWidget(1 + index, action)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.draw)
         self.timer.start(250)
@@ -186,8 +256,21 @@ class Editor(QDialog):
         self.message.setStyleSheet("color:#ffbc63" if error else "color:#48e5c2")
         self.message.setText(text)
 
-    def replace(self, blocks, index=0):
-        self.draft = validate(blocks)
+    def move_history(self, forward):
+        src, dest = (self.ahead, self.back) if forward else (self.back, self.ahead)
+        if not src:
+            return
+        dest.append((self.draft, self.list.currentRow()))
+        self.replace(*src.pop(), remember=False)
+
+    def replace(self, blocks, index=0, remember=True):
+        draft = validate(blocks)
+        if remember and self.draft and draft != self.draft:
+            self.back = (self.back + [(self.draft, self.list.currentRow())])[-40:]
+            self.ahead.clear()
+        self.undo_edit.setEnabled(bool(self.back))
+        self.redo_edit.setEnabled(bool(self.ahead))
+        self.draft = draft
         self.list.clear()
         for i, b in enumerate(self.draft):
             self.list.addItem(f"{i + 1:02d}    {TYPES[b['kind']]}    {b['w']} × {b['h']}")
@@ -293,7 +376,9 @@ class Editor(QDialog):
         if not self.isVisible() or not self.draft:
             return
         img, source = self.d.preview_data(self.draft)
-        self.source.setText(source + "   /   160 × 96   •   Сетка 16 × 12")
+        rich = self.d.extended or self.d.w.mode != "usb"
+        colors = "64 цвета × 4 фона" if rich else "16 цветов" if self.d.color else "Моно"
+        self.source.setText(source + "   /   160 × 96   •   Сетка 16 × 12   •   " + colors)
         pix = QPixmap.fromImage(img.scaled(640, 384))
         p = QPainter(pix)
         p.setPen(QPen(QColor(144, 178, 205, 50), 1, Qt.DotLine))

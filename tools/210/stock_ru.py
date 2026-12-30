@@ -9,20 +9,20 @@ STOCK_SHA = "0d8caf0456bfae53072599266cf0cf968173ca355411f9f44772d5bddb5a48da"
 APP_BASE = 0x08007000
 LIMIT = 0x08075000
 # File offsets to the first Chinese pointer of each audited resource group.
-# Other language pointers are preserved. Cyrillic bitmap shapes are shared.
+# Other language pointers are preserved. Font bitmaps are shared across languages.
 GROUPS = {
     0x9B58: ("Внимание",),
-    0x9B78: ("Сброс отменит все изменения настроек!",),
+    0x9B78: ("Вернуть начальные настройки?",),
     0x9B98: ("Назад",),
     0x9BD8: ("Ночь", "день"),
     0x9CB8: ("Низкий заряд!",),
-    0x9CD8: ("Скоро выключение",),
+    0x9CD8: ("Автооткл. скоро",),
     0x9F88: ("удалить?",),
     0x9FA8: ("Подтвердить",),
     0xB550: ("Связь:", "щуп:", "Режим:", "фронт:"),
     0x180A8: ("Сохранение...",),
     0x180C8: ("Сохранено",),
-    0x180E8: ("Ошибка сохранения",),
+    0x180E8: ("Не сохранено",),
     0x3BADC: ("Ожидание запуска...",),
     0x3BAFC: ("Автоизмерение...",),
     0x3BB1C: ("Автокоррекция...",),
@@ -61,7 +61,7 @@ GROUPS = {
         "Температура",
         "Частота",
         "Поиск NCV",
-        "фаза LIVE",
+        "Поиск LIVE",
         "Авто",
         "Самотест",
     ),

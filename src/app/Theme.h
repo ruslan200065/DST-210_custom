@@ -1,8 +1,4 @@
-// The colours of every screen, by what they are for and not by what they
-// look like, so that a theme can change them all at once. The arrangement is
-// the one of ats-mini's Themes.cpp: a table of themes and TH for the one in
-// force. "Default" is what the instrument looked like before there were
-// themes.
+// Theme indices are persistent. Always append new palettes after the existing ones.
 
 #ifndef THEME_H
 #define THEME_H
@@ -36,6 +32,8 @@ namespace Theme {
 const int16_t BAR_H = 18;
 const int16_t BAR_TEXT_Y = 5;
 
+constexpr uint8_t AURORA = 12;
+uint16_t accent(uint8_t slot);
 extern const ColorTheme LIST[];
 extern uint8_t idx;
 uint8_t count();

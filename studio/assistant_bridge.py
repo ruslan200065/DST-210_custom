@@ -9,9 +9,6 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-import protocols
-from engine import decode, frame_spectrum, volts
-from mcp_api import MODES, PROFILES, TIMES, TOOLS, WRITE, configure, endpoint
 from PySide6.QtCore import QBuffer, QIODevice, QLockFile, QTimer
 from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import (
@@ -24,6 +21,11 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
+
+import protocols
+from engine import decode, frame_spectrum, volts
+from mcp_api import MODES, PROFILES, TIMES, TOOLS, WRITE, configure, endpoint
+from measure3 import compare, interval, spectrum_report
 from remote import RANGES
 from version import STUDIO_VERSION
 
@@ -412,14 +414,26 @@ class Bridge(QDialog):
             raise ValueError("Подтвердите или пропустите шаг проверки в Studio")
         if w.board.busy() and tool in (*WRITE, "fetch_stopped", "device_screen", "scope_settings"):
             raise ValueError("Дождитесь окончания замера")
+        if tool in ("spectrum_peaks", "measure_window", "compare_frames"):
+            meta, frame, *_ = self.scope(a["frame_id"])
+            if tool == "compare_frames":
+                if not a.get("reference_id"):
+                    raise ValueError("Укажите эталонный кадр")
+                baseline = self.scope(a["reference_id"])[0]
+                return compare(baseline, meta)
+            result = (
+                interval(frame, a["first"], a["last"])
+                if tool == "measure_window"
+                else spectrum_report(frame, a["limit"])
+            )
+            return dict(frame=meta, **result)
         if tool == "input_analysis":
             from smart22 import inspect_input
 
-            fid = a.get("frame_id") or self.last_id
-            if fid not in self.frames:
-                raise ValueError("Кадр недоступен")
-            ts, m = self.frames[fid]
-            return dict(frame_id=fid, age_s=self.age(ts), **inspect_input(m, w.background)[0])
+            info, m, *_ = self.scope(a.get("frame_id"))
+            return dict(
+                frame_id=info["frame_id"], age_s=info["age_s"], **inspect_input(m, w.background)[0]
+            )
         if tool == "panel_data":
             return w.desktop.live.info()
         if tool == "display_auto":
@@ -447,6 +461,17 @@ class Bridge(QDialog):
                 studio=STUDIO_VERSION,
                 panel22=w.desktop.multi,
                 lcd_color=w.desktop.color,
+                lcd30=w.desktop.extended,
+                lcd_ink_count=64
+                if w.desktop.extended
+                else 16
+                if w.desktop.color
+                else 1
+                if w.desktop.support
+                else 0,
+                lcd_background_count=4 if w.desktop.extended else 1 if w.desktop.support else 0,
+                lcd_window=getattr(getattr(w.link, "lcd", None), "window", 1),
+                lcd_last_ms=getattr(getattr(w.link, "lcd", None), "elapsed_ms", None),
                 lcd_tiles=getattr(getattr(w.link, "lcd", None), "tiles", 0),
                 lcd_supported=w.desktop.support,
                 lcd_enabled=w.desktop.enabled.isChecked(),

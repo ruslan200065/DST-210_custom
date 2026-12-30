@@ -99,8 +99,11 @@ static void drawRow(Lcd& tft, uint8_t r) {
                                             "\325\335\313\313\316\323\310\315",
                                             "\307\310\314\300",
                                             "\314\316\325",
-                                            "\317\320\310\301\316\320"};
-        tft.print(Theme::idx < 12 ? names[Theme::idx] : TH.name);
+                                            "\317\320\310\301\316\320",
+                                            "\300\302\320\316\320\300",
+                                            "\304\305\315\334",
+                                            "\310\320\310\321"};
+        tft.print(Theme::idx < sizeof(names) / sizeof(names[0]) ? names[Theme::idx] : TH.name);
         break;
     }
 #ifndef NO_USB_SENDER
@@ -154,25 +157,24 @@ static void drawNote(Lcd& tft) {
     tft.setCursor(ROW_X + 6, NOTE_Y);
     switch (g_row) {
     case ROW_THEME: {
-        // the theme's own colours, since its name says little
-        tft.print(
-            "\324\316\315, \322\305\312\321\322, \321\310\303\315\300\313, \315\316\320\314\300, \316\330\310\301\312\300:");
-        const uint16_t sw[5] = {TH.bg, TH.text, TH.trace, TH.ok, TH.err};
-        for (uint8_t k = 0; k < 5; k++) {
-            int16_t x = (int16_t)(ROW_X + 6 + k * 26);
-            tft.fillRect(x, NOTE_Y + 14, 22, 22, sw[k]);
-            tft.drawRect(x, NOTE_Y + 14, 22, 22, TH.line);
-        }
-        if (!strcmp(TH.name, "Halloween")) { // and a pumpkin
-            int16_t x = ROW_X + 6 + 5 * 26 + 30, y = NOTE_Y + 26;
-            tft.fillRect(x - 2, y - 17, 4, 7, TH.ok2);
-            tft.fillCircle(x - 8, y, 12, TH.text);
-            tft.fillCircle(x + 8, y, 12, TH.text);
-            tft.fillCircle(x, y, 13, 0xFD20);
-            tft.fillTriangle(x - 10, y - 1, x - 3, y - 1, x - 6, y - 7, TH.bg);
-            tft.fillTriangle(x + 3, y - 1, x + 10, y - 1, x + 6, y - 7, TH.bg);
-            tft.fillTriangle(x - 9, y + 4, x + 9, y + 4, x, y + 9, TH.bg);
-        }
+        char title[42];
+        snprintf(
+            title, sizeof title,
+            "\317\300\313\310\322\320\300 %02u/%02u     <> \321\314\305\315\310\322\334 \322\305\314\323",
+            unsigned(Theme::idx + 1), unsigned(Theme::count()));
+        tft.print(title);
+        // Show the actual signal colors and six card accents at once.
+        tft.fillRoundRect(14, NOTE_Y + 13, 144, 25, 4, TH.bar);
+        for (uint8_t k = 0; k < 6; k++)
+            tft.fillRoundRect(18 + 23 * k, NOTE_Y + 17, 20, 17, 3, Theme::accent(k));
+        int y = NOTE_Y + 26;
+        tft.drawFastHLine(168, y, 127, TH.line);
+        static const int8_t samples[] = {0, 0, -1, -5, -9, -9, -5, 0, 5, 9, 9, 5, 0, -5, -9, -9, -5, 0, 0};
+        for (int i = 1; i < 19; ++i)
+            tft.drawLine(168 + (i - 1) * 7, y + samples[i - 1], 168 + i * 7, y + samples[i], TH.trace);
+        tft.drawFastVLine(224, y - 10, 21, TH.mark);
+        tft.fillCircle(288, y - 8, 3, TH.ok);
+        tft.fillCircle(302, y - 8, 3, TH.err);
         break;
     }
 #ifndef NO_USB_SENDER
@@ -285,7 +287,7 @@ static void draw(Lcd& tft) {
     tft.fillRect(0, 0, 320, 27, TH.bar);
     tft.setTextSize(1);
     tft.setTextColor(TH.barText, TH.bar);
-    tft.setCursor(230, 10);
+    tft.setCursor(250, 10);
     tft.print("RusXray");
     tft.setTextSize(2);
     tft.setCursor(10, 6);

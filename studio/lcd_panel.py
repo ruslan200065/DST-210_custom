@@ -5,11 +5,6 @@ import textwrap
 import time
 
 import numpy as np
-from color21 import encode21
-from dashboard import METRICS, TEMPLATES, item, measure, render, standard, validate
-from designer import Editor
-from live22 import MODES, Live, block, text
-from pixel17 import GLYPHS
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QImageReader, QPainter, QPixmap
 from PySide6.QtWidgets import (
@@ -22,6 +17,12 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
+
+from color21 import encode21, picture_cells
+from dashboard import METRICS, TEMPLATES, item, measure, render, standard, validate
+from designer import Editor
+from live22 import MODES, Live, block, text
+from pixel17 import GLYPHS
 from simulator import demo
 
 LAYOUTS = {
@@ -61,6 +62,7 @@ class Desktop(QDialog):
         self.ticket = 0
         self.waiting = None
         self.reportPage = 0
+        self.extended = False
         self.color = False
         self.support = False
         self.setWindowTitle("RusXray  /  Экран с ПК")
@@ -145,7 +147,7 @@ class Desktop(QDialog):
         img = reader.read()
         if img.isNull():
             return self.note.setText("Не удалось прочитать файл")
-        self.picture = QImage(160, 96, QImage.Format_Grayscale8)
+        self.picture = QImage(160, 96, QImage.Format_RGB888)
         self.picture.fill(0)
         scaled = img.scaled(160, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         p = QPainter(self.picture)
@@ -162,6 +164,9 @@ class Desktop(QDialog):
 
     def receive(self, ts, m):
         t = m["t"]
+        if t == "hello":
+            self.extended = "lcd30" in m.get("caps", [])
+            self.timer.setInterval(125 if self.extended else 200)
         if not self.multi:
             return
         if t == "state":
@@ -279,10 +284,13 @@ class Desktop(QDialog):
         self.ticket = 0
         self.waiting = None
         self.reportPage = 0
+        self.extended = False
         self.color = False
         self.support = False
         self.latest = None
         self.history = {k: [] for k in METRICS}
+        self.image_key = None
+        self.encoded_image = None
         self.picture = None
         self.previous.clear()
         self.custom = validate(TEMPLATES["Два графика"])
@@ -365,7 +373,9 @@ class Desktop(QDialog):
             measured,
             ctx,
         )
-        return (encode21(img, inks) if color else encode(img))[1], source
+        return (
+            encode21(img, inks, self.extended or self.w.mode != "usb") if color else encode(img)
+        )[1], source
 
     def check_remote(self):
         if not (
@@ -376,7 +386,9 @@ class Desktop(QDialog):
             and self.w.fast
             and self.supported()
         ):
-            raise ValueError("Нужны осциллограф RUN, передача экрана и разрешение управления")
+            raise ValueError(
+                "Включите поддерживаемый режим, передачу экрана и управление MCP. Для осциллографа нужен RUN."
+            )
         if self.w.board.busy() or self.w.driving or self.w.capture:
             raise ValueError("Измерение занято")
 
@@ -479,8 +491,8 @@ class Desktop(QDialog):
         ts, m = self.latest if wave else (0, {})
         if kind == "image" and not guide:
             if self.picture is None:
-                self.canvas.setText("Выберите монохромный рисунок")
-                return self.note.setText("Светлые области на тёмном фоне • 160 × 96")
+                self.canvas.setText("Выберите PNG или BMP")
+                return self.note.setText("Лучше всего видны яркие детали на тёмном фоне • 160 × 96")
             img = self.picture
         else:
             measured = measure(m) if wave else None
@@ -509,7 +521,19 @@ class Desktop(QDialog):
                 measured or ({}, [], [], False),
                 ctx,
             )
-        raw, preview = encode21(img, inks) if color else encode(img)
+        rich = self.extended or w.mode == "demo"
+        if kind == "image" and not guide:
+            if color:
+                # The image is static. Do not quantize it on every heartbeat.
+                key = (img.cacheKey(), rich)
+                if getattr(self, "image_key", None) != key:
+                    self.encoded_image = picture_cells(img, rich)
+                    self.image_key = key
+                raw, preview = self.encoded_image
+            else:
+                raw, preview = encode(img.convertToFormat(QImage.Format_Grayscale8))
+        else:
+            raw, preview = encode21(img, inks, rich) if color else encode(img)
         self.canvas.setPixmap(QPixmap.fromImage(preview).scaled(480, 288))
         if enabled:
             sender = w.link.lcd
@@ -518,8 +542,9 @@ class Desktop(QDialog):
             else:
                 sender.offer(raw)
             self.note.setText(
-                ("16 цветов • " if color else "LCD20 • ")
-                + f"Подтверждено кадров   {sender.completed}     •     Ошибки   {sender.failed}"
+                ("64 цвета × 4 фона • " if rich else "16 цветов • " if color else "LCD20 • ")
+                + f"Кадры {sender.completed}  •  Ошибки {sender.failed}"
+                + (f"  •  {sender.elapsed_ms:g} мс" if sender.elapsed_ms is not None else "")
                 + (
                     "     •     Нет свежего подтверждения"
                     if time.monotonic() - sender.last > 3
@@ -528,5 +553,10 @@ class Desktop(QDialog):
             )
         else:
             self.note.setText(
-                "Предпросмотр • 2.2 • Авто следует за режимом прибора. Для 2.0–2.1 нужен осциллограф RUN."
+                (
+                    "Предпросмотр • 64 цвета и 4 фона. "
+                    if rich
+                    else "Предпросмотр • Совместимый режим. "
+                )
+                + "Авто следует за режимом прибора."
             )

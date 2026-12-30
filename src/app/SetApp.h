@@ -3,8 +3,8 @@
 //   up, down            which row
 //   left, right         its value, going round at the ends; a theme is taken
 //                       at once
-//   AUTO held           on the Buffer row: empty what the tester received
-//   OK, RUN or MODE     back to the menu, and the settings are kept in flash
+//   OK twice            on the Buffer row: empty what the tester received
+//   OK or MODE          back to the menu, and the settings are kept in flash
 //                       if any of them changed (see Config.h)
 
 #ifndef SETAPP_H

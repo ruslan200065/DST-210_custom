@@ -69,3 +69,11 @@ Requires RX17 and lcd21. Keep the lcd20 envelope, one outstanding packet and rel
 With panel22, state.panel is the numeric application ID. LCD21 commit adds a (target ID, default 9) and k (local action ticket, default 0). A mismatched mode rejects commit. A physical short press sends panelkey with a and k. Negative tickets flip local pages. A positive ticket is valid for one displayed board step only. MODE sends panellocal. panel telemetry supplements existing meter, bytes, frame and wave messages. Generator mv is configured swing, power values are mV, RC nf100 is hundredths of nF. The RC trace is normalized, with no calibrated time axis.
 
 Для panel22 номер режима передаётся в state.panel. Поле a при подтверждении кадра задаёт режим, k связывает физическую OK с действием. Неверный режим отклоняется. panelkey возвращает a и k. Отрицательные номера переключают страницы. Положительный номер действует только для одного шага. MODE возвращает panellocal. Телеметрия panel дополняет meter, bytes, frame и wave. Размах генератора и величины питания задаются в мВ, nf100 — в сотых долях нФ. Кривая RC нормирована без калиброванной шкалы времени.
+
+## lcd30 · RusXray 3
+
+Each 5 × 8 cell keeps one 8-bit attribute. Bits 0–5 index 64 RGB565 inks and bits 6–7 select four backgrounds. Indices 0–15 are unchanged. Studio groups at most two data commands per write (400 bytes maximum), waits for both ACKs, then commits separately after all data ACKs. On failure it discards the baseline and uses single commands until reconnect. The full payload still occupies 2304 bytes.
+
+В ячейке 5 × 8 доступны один цвет и один фон. Размер кадра остался 2304 байта. При передаче полного кадра 12 пар команд и одно подтверждение кадра заменяют 25 последовательных обменов. При ошибке Studio сбрасывает предыдущий кадр и до переподключения отправляет команды по одной. PNG и BMP приближаются к палитре экрана.
+
+![FFT](images/lcd3-peaks.png) ![Waterfall](images/lcd3-waterfall.png)

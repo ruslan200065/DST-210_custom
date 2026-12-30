@@ -6,12 +6,88 @@ import zlib
 from pathlib import Path
 
 from make_update import APP_BASE, build, find_main, read_fnirsi, read_tester
-from stock_font import FONTS, glyphs
+from stock_font import FONTS, READOUT, cells, raster
 from stock_ru import LIMIT, encoded, entries, localize
 
 
 def word(data, at):
     return struct.unpack_from("<I", data, at)[0]
+
+
+def check_fonts(original, translated, restored):
+    """Independently unpack every cell, then restore only permitted bitmap bytes."""
+    glyph_count = {}
+    seen = {}
+    last = 0
+    alphabet = set()
+    for c in sorted(cells(original), key=lambda cell: cell.pos):
+        h = c.height
+        letter = c.char
+        kind = (h, c.planar)
+        glyph_count[kind] = glyph_count.get(kind, 0) + 1
+        if letter.isalpha():
+            alphabet.add(letter)
+        if c.planar:
+            assert translated[c.pos - 2 : c.pos] == letter.encode()
+        elif h in READOUT:
+            assert translated[c.pos - 1] == ord(letter)
+        # Interleaved rows (ASCII, large) vs vertical byte planes (UTF-8).
+        pitch = {10: 1, 12: 1, 16: 1, 20: 2, 24: 2, 60: 4, 90: 6}[h]
+        assert c.end - c.pos == pitch * h and c.pos >= last
+        last = c.end
+        data = translated[c.pos : c.end]
+        unpacked = set()
+        for y in range(h):
+            row = data[y::h] if c.planar else data[y * pitch : (y + 1) * pitch]
+            bits = int.from_bytes(row, "big")
+            unpacked.update((x, y) for x in range(pitch * 8) if bits & (1 << (pitch * 8 - 1 - x)))
+        assert unpacked == raster(letter, h)
+        assert bool(unpacked) == (letter != " ")
+        if unpacked:
+            xs, ys = zip(*unpacked)
+            assert max(xs) < h // 2 - 1
+            if h in READOUT:
+                _, _, _, base, cap = READOUT[h]
+                if letter in ".-":
+                    assert unpacked == c.pixels(original)
+                else:
+                    assert (min(ys), max(ys)) == (cap, base)
+                    assert max(xs) < (27 if h == 60 else 41)
+            else:
+                _, _, _, top, base, cap = FONTS[h]
+                if letter in "AOFH0123456789ГИПЧШЯЖЛ":
+                    assert (min(ys), max(ys)) == (cap, base), (h, letter, ys)
+                elif letter in "acemnorsuxzвигжзклмнптчшыьюя":
+                    assert (min(ys), max(ys)) == (top, base), (h, letter, ys)
+                if h == 20 and not c.planar:
+                    assert not any(translated[c.end : c.end + 8])
+        # Every distinct key in each font has a different image, including 0/O and I/1.
+        assert seen.setdefault((kind, data), letter) == letter
+        restored[c.pos : c.end] = original[c.pos : c.end]
+    assert last == 0x45D51
+    assert glyph_count == {
+        (10, False): 95,
+        (12, False): 95,
+        (16, False): 95,
+        (20, False): 95,
+        (24, False): 95,
+        (12, True): 46,
+        (16, True): 46,
+        (20, True): 41,
+        (24, True): 28,
+        (60, False): 23,
+        (90, False): 23,
+    }
+    assert sum(1 for c in cells(original) if "А" <= c.char <= "я") == 109
+    for _, label in entries():
+        assert all(not c.isalpha() or c in alphabet for c in encoded(label).decode())
+    # Check original Latin reference rows to catch an incorrect base or stride.
+    for h, (_, _, at, top, base, cap) in FONTS.items():
+        n = 1 if h <= 16 else 2
+        for char, start in [("o", top), ("A", cap)]:
+            p = at + (ord(char) - 32) * (h if n == 1 else 48)
+            ref = [y for y in range(h) if any(original[p + n * y : p + n * (y + 1)])]
+            assert (min(ref), max(ref)) == (start, base)
 
 
 def check(original, tester):
@@ -24,31 +100,7 @@ def check(original, tester):
         at = word(translated, pos) - APP_BASE
         assert at >= len(original) and translated.startswith(encoded(label), at)
         restored[pos : pos + 4] = original[pos : pos + 4]
-    counts = {h: 0 for h in FONTS}
-    for h, pos, stride in glyphs():
-        c = original[pos : pos + 2].decode()
-        if not "А" <= c <= "я":
-            continue
-        counts[h] += 1
-        data = translated[pos + 2 : pos + stride]
-        assert len(data) == stride - 2
-        rows = [y for y in range(h) if any(data[y::h])]
-        _, _, ascii_at, top, base, cap = FONTS[h]
-        n = 1 if h <= 16 else 2
-        for char, start in [("o", top), ("A", cap)]:
-            p = ascii_at + (ord(char) - 32) * (h if n == 1 else 48)
-            ref = [y for y in range(h) if any(original[p + n * y : p + n * (y + 1)])]
-            assert (min(ref), max(ref)) == (start, base)
-        if c.isupper():
-            assert min(rows) == cap
-        elif c in "йбф":
-            assert min(rows) < top
-        else:
-            assert min(rows) == top, (h, c, rows)
-        assert base in rows
-        assert max(rows) == (h - 1 if c == "ф" else base + 2 if c in "дщц" else base)
-        restored[pos + 2 : pos + stride] = original[pos + 2 : pos + stride]
-    assert counts == {12: 30, 16: 30, 20: 27, 24: 22}
+    check_fonts(original, translated, restored)
     assert restored == original
     for invalid in [original[:-1], bytes([original[0] ^ 1]) + original[1:]]:
         try:
@@ -74,7 +126,7 @@ def check(original, tester):
         code[image : image + 8] = b"\xff" * 8
         assert code == tester
     print(
-        "PASS 109 glyphs, 97 pointers, exact stock restoration, SHA guard, dual boot, padding, length and CRC32"
+        "PASS 682 font cells, 97 pointers, exact stock restoration, SHA guard, dual boot, padding, length and CRC32"
     )
 
 

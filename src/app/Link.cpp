@@ -576,7 +576,7 @@ void poll() {
         g_lost = 0;
         put("{\"t\":\"hello\",\"proto\":1,\"dev\":\"" DEV_NAME "\",\"fw\":\"" FW_NAME " " FW_VERSION
             "\",\"bits\":8,"
-            "\"caps\":[\"ctl18\",\"rx17\",\"lcd20\",\"lcd21\",\"panel22\",\"bytes\",\"insp\",\"frame\",\"wave\",\"state\",\"cmd\",\"theme\",\"app\",\"screen\",\"key\"]}");
+            "\"caps\":[\"ctl18\",\"rx17\",\"lcd20\",\"lcd21\",\"lcd30\",\"panel22\",\"bytes\",\"insp\",\"frame\",\"wave\",\"state\",\"cmd\",\"theme\",\"app\",\"screen\",\"key\"]}");
         if (g_last[0])
             put(g_last);
         if (g_state[0])

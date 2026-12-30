@@ -6,6 +6,7 @@ import threading
 import time
 
 import serial
+
 from lcd_wire import Uploader
 from wire import Wire
 
@@ -67,6 +68,7 @@ class Link(threading.Thread):
                     if message.get("t") == "hello":
                         if not trusted(message):
                             raise ValueError("Другой прибор или прошивка")
+                        self.lcd.handshake(message.get("caps", []))
                         ready = True
                     if ready:
                         self._receive(message)

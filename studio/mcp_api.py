@@ -63,6 +63,9 @@ TOOLS = WRITE + (
     "display_undo",
     "panel_data",
     "input_analysis",
+    "spectrum_peaks",
+    "measure_window",
+    "compare_frames",
     "display_auto",
 )
 

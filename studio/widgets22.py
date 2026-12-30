@@ -1,6 +1,7 @@
 """Small raster widgets. All values are supplied by the active source."""
 
 import numpy as np
+
 from pixel17 import GLYPHS, write
 
 EXTRA = dict(
@@ -9,6 +10,7 @@ EXTRA = dict(
     led="Светодиод",
     table="Таблица",
     waterfall="Водопад",
+    peaks="Пики FFT",
     component="Компонент",
     button="Кнопка OK",
     seven="Семь сегментов",
@@ -113,14 +115,25 @@ def paint(box, b, v, unit, ctx, history, graph):
             line(x + 11, y, x + 17, y)
         else:
             line(x + 6, y, x + 17, y)
+    elif k == "peaks":
+        peaks = ctx.get("peaks")
+        if ctx.get("clipped"):
+            return label((h - 7) // 2, "ПЕРЕГРУЗКА АЦП")
+        if not peaks:
+            return label((h - 7) // 2, "НЕТ ПИКОВ FFT")
+        label(0, "ПИКИ FFT   ГЦ  /  В")
+        for i, p in enumerate(peaks[: h // 8 - 1]):
+            label(8 * (i + 1), f"{i + 1} {p['hz']:9.5g}   {p['peak_v']:8.4g}")
     elif k == "waterfall":
         data = ctx.get("falls")
         if not data:
             return label((h - 7) // 2, "НЕТ FFT")
         a = np.array(data[-h:])
-        z = a[:, np.arange(w) * a.shape[1] // w]
+        z = np.maximum.reduceat(a, np.arange(w) * a.shape[1] // w, axis=1)
+        # Ordered dither keeps weak bands visible without moving diagonal stripes.
         yy, xx = np.indices(z.shape)
-        box[-len(a) :] = 255 * (z > -76 + ((xx * 3 + yy * 5) % 8) * 8)
+        pattern = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
+        box[-len(a) :] = 255 * (z > -80 + pattern[(yy - len(a)) % 4, xx % 4] * 4)
     elif k == "scroll":
         z = ctx.get("trace")
         if z is None:

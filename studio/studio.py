@@ -6,19 +6,10 @@ import time
 from collections import deque
 
 import numpy as np
-import protocols
-from analysis11 import Trap, fit, report, waterfall
-from assistant_bridge import Bridge
-from board_panel import BoardPanel
-from chart import Chart, gold, mint
-from engine import Capture, decode, frame_spectrum, volts
-from lcd_panel import Desktop
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtGui import (
     QFontDatabase,
-    QImage,
     QKeySequence,
-    QPixmap,
     QShortcut,
 )
 from PySide6.QtWidgets import (
@@ -42,12 +33,24 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from remote import Panel
 from serial.tools.list_ports import comports
+
+import protocols
+from analysis11 import Trap, fit, report, waterfall
+from assistant_bridge import Bridge
+from board_panel import BoardPanel
+from chart import Chart
+from engine import Capture, decode, frame_spectrum, volts
+from lcd_panel import Desktop
+from remote import Panel
 from simulator import demo
 from smart22 import inspect_input, learn
+from spectrogram3 import PALETTES, SCALES, Spectrogram
 from transport import Link, trusted
 from version import STUDIO_VERSION
+from workspace3 import AMBER as gold
+from workspace3 import BLUE, LILAC, STYLE, Brand, Metric, hint
+from workspace3 import MINT as mint
 
 
 def button(name, fn):
@@ -60,23 +63,14 @@ class Studio(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"RusXray Studio   /   {STUDIO_VERSION}   •   DST-210")
-        self.resize(1260, 790)
-        self.setStyleSheet("""
-        QWidget{background:#08111d;color:#dce8f7;font:10pt 'Segoe UI'}
-        QPushButton,QComboBox,QLineEdit{background:#162638;border:1px solid #243a51;border-radius:6px;padding:7px 12px}
-        QPushButton:hover{border-color:#48e5c2}
-        QPushButton:disabled{color:#657689}
-        #go{background:#48e5c2;color:#071822;font-weight:bold}
-        #brand{font: bold 16pt 'Segoe UI';color:#48e5c2}
-        #stat{background:#132234;border-radius:7px;padding:12px}
-        QTabBar::tab{padding:10px 11px;color:#91a7bd;border-bottom:2px solid #243448}
-        QTabBar::tab:selected{color:#48e5c2;border-bottom-color:#48e5c2}
-        QPlainTextEdit{font:11pt Consolas;background:#0c1623;padding:12px;border:0}
-        QSlider::groove:horizontal{background:#263d53;height:5px}
-        QSlider::handle:horizontal{background:#48e5c2;width:13px;margin:-4px 0;border-radius:6px}
-        """)
+        screen = QApplication.primaryScreen().availableGeometry()
+        if QApplication.platformName() == "offscreen":
+            self.resize(1320, 724)
+        else:
+            self.resize(min(1320, screen.width() - 26), min(800, screen.height() - 52))
+        self.setStyleSheet(STYLE)
         v = QVBoxLayout(self)
-        v.setContentsMargins(18, 12, 18, 10)
+        v.setContentsMargins(16, 8, 16, 8)
         v.setSpacing(6)
 
         def row(*widgets):
@@ -92,18 +86,18 @@ class Studio(QWidget):
         self.mode = ""
         self.ready = False
         self.seq = 0
-        brand = QLabel("RusXray  /  Studio")
-        brand.setObjectName("brand")
-        self.status = QLabel("Автономно")
+        brand = Brand(STUDIO_VERSION)
+        self.status = hint("Автономно", "source")
         self.port = QComboBox()
         self.refresh()
         self.go = button("Подключить", self.connect_port)
         self.go.setObjectName("go")
         self.rec = button("●  Запись", self.record)
+        self.rec.setObjectName("record")
         row(
             brand,
-            None,
             self.status,
+            None,
             self.port,
             button("Обновить", self.refresh),
             self.go,
@@ -156,10 +150,12 @@ class Studio(QWidget):
             "Открыть на приборе", lambda: self.panel.openapp(self.target.currentData())
         )
         self.full = button("Загрузить STOP", self.pull)
-        self.note = QLabel()
+        self.note = hint("", "message")
+        self.note.setTextFormat(Qt.PlainText)
         self.note.setMinimumWidth(60)
         self.note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.bridge = Bridge(self)
+        self.bridge.button.setObjectName("assist")
         self.bridge.button.raise_()
         self.board = BoardPanel(self)
         self.desktop = Desktop(self)
@@ -169,7 +165,7 @@ class Studio(QWidget):
         )
         self.board_button = button("Проверка платы", self.board.open_panel)
         row(
-            QLabel("DST-210"),
+            hint("DST-210", "section"),
             self.target,
             self.apply,
             self.full,
@@ -180,6 +176,8 @@ class Studio(QWidget):
         )
         self.tabs = QTabBar()
         self.tabs.setUsesScrollButtons(True)
+        self.tabs.setElideMode(Qt.ElideNone)
+        self.tabs.setAccessibleName("Режим анализа на компьютере")
         for t in [
             "Осциллограф",
             "Спектр FFT",
@@ -194,10 +192,7 @@ class Studio(QWidget):
         ]:
             self.tabs.addTab(t)
         v.addWidget(self.tabs)
-        self.cards = [QLabel() for _ in range(4)]
-        for w in self.cards:
-            w.setObjectName("stat")
-            w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.cards = [Metric(i) for i in range(4)]
         row(*self.cards)
         self.watch = QCheckBox("Контроль диапазона")
         self.low, self.high = QDoubleSpinBox(), QDoubleSpinBox()
@@ -239,7 +234,8 @@ class Studio(QWidget):
         for name, op in [("RUN", 1), ("STOP", 2), ("Один кадр", 3), ("Автошкала", 4)]:
             self.quick.append(button(name, lambda n=op: self.panel.control(n)))
         self.remoteButton = button("Пульт DST-210", lambda: self.tabs.setCurrentIndex(9))
-        self.quicklabel = QLabel()
+        self.quicklabel = hint("")
+        self.quicklabel.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.inputMode = QComboBox()
         self.inputMode.addItems(["RAW • исходный", "RAW + сглаживание", "RAW + без фона"])
         self.inputMode.setToolTip(
@@ -247,24 +243,63 @@ class Studio(QWidget):
         )
         self.inputMode.currentIndexChanged.connect(self.draw)
         self.train = button("Запомнить фон", self.learn_input)
-        self.inputInfo = QLabel()
-        row(self.inputMode, self.train, self.inputInfo, None)
-        row(self.remoteButton, *self.quick, self.quicklabel, None)
+        self.inputInfo = hint("")
+        self.inputInfo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        reference = self.controls[0][:3]
+        fault = self.controls[0][3:]
+        self.controls[0] = (self.inputMode, self.train, *reference, *fault)
+        row(self.inputMode, self.train, *reference, None, *fault)
+        # An expandable line for pickup and device warnings; empty rows disappear.
+        self.contextLine = QHBoxLayout()
+        v.addLayout(self.contextLine)
+        for widget in (self.remoteButton, *self.quick, self.quicklabel, self.inputInfo):
+            self.contextLine.addWidget(
+                widget, 1 if widget in (self.inputInfo, self.quicklabel) else 0
+            )
+        self.peaks = QCheckBox("Отметить пики")
+        self.peaks.setChecked(True)
+        self.peaks.toggled.connect(self.toggle_peaks)
+        self.fftScale = QComboBox()
+        self.fftScale.addItems(["Логарифм • дБ / 1 В", "Амплитуда • В"])
+        self.fftScale.currentIndexChanged.connect(self.draw)
+        self.controls[1] = (
+            self.fftScale,
+            self.peaks,
+            hint("Метки показывают частоты отсчётов FFT. Увеличьте участок для близких пиков."),
+        )
+        row(*self.controls[1], None)
         v.addWidget(self.stack, 1)
         self.slider = QSlider(Qt.Horizontal)
         self.pause = QCheckBox("Стоп-кадр")
-        self.index = QLabel()
-        self.zoomclear = button("Сброс масштаба", self.chart.reset)
+        self.index = hint("", "counter")
+        self.zoomclear = button("Сброс", self.chart.reset)
+        self.zoomclear.setToolTip("Сбросить масштаб и оба курсора • ПКМ")
+        self.to_range = button("Масштаб A–B", self.chart.focus_selection)
+        self.range_csv = button("CSV A–B", self.export_range)
+        self.range_csv.setToolTip(
+            "Выгрузить только выделенный интервал с обоими крайними отсчётами"
+        )
+        for w in (self.to_range, self.range_csv):
+            w.setObjectName("cursorAction")
+        self.chart.cursorPlaced.connect(self.freeze_cursor)
+        self.chart.rangeChanged.connect(self.update_range)
         self.exportbutton = button("Экспорт", self.export)
+        self.bottom_space = QWidget()
+        self.bottom_space.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.bottom_space.setFixedHeight(1)
         row(
+            self.bottom_space,
             self.pause,
             self.slider,
             self.index,
+            self.to_range,
+            self.range_csv,
             self.zoomclear,
             self.exportbutton,
             button("PNG", self.png),
         )
-        self.footer = QLabel()
+        self.footer = hint("", "foot")
+        self.footer.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         v.addWidget(self.footer)
         self.tabs.currentChanged.connect(self.draw)
         self.tabs.currentChanged.connect(lambda _: QTimer.singleShot(0, self.sync))
@@ -288,10 +323,7 @@ class Studio(QWidget):
         self.rate = ""
         self.runmode = ""
         self.chart.overlay = None
-        self.water = QLabel()
-        self.water.setAlignment(Qt.AlignCenter)
-        self.water.setMinimumSize(400, 200)
-        self.water.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self.water = Spectrogram()
         self.stack.addWidget(self.water)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
@@ -322,9 +354,10 @@ class Studio(QWidget):
 
         def group(j, *ws):
             self.controls[j] = ws
-            row(*ws, None)
+            if j != 0:
+                row(*ws, None)
 
-        self.over = QCheckBox("Показать эталон")
+        self.over = QCheckBox("Эталон")
         self.over.toggled.connect(self.draw)
         self.triglo = dec(-1.5)
         self.trighi = dec(2)
@@ -337,7 +370,7 @@ class Studio(QWidget):
         self.stable.toggled.connect(self.draw)
         group(
             0,
-            button("Запомнить эталон", self.remember),
+            button("Взять эталон", self.remember),
             self.over,
             self.stable,
             QLabel("Сбой вне"),
@@ -345,6 +378,18 @@ class Studio(QWidget):
             self.trighi,
             QLabel("В"),
             self.catch,
+        )
+        self.heatScale = combo("|".join(SCALES))
+        self.heatPalette = combo("|".join(PALETTES))
+        self.heatScale.currentIndexChanged.connect(self.draw)
+        self.heatPalette.currentIndexChanged.connect(self.draw)
+        group(
+            5,
+            hint("Палитра"),
+            self.heatPalette,
+            hint("Шкала"),
+            self.heatScale,
+            hint("Шкала меняет только цвет. В CSV сохраняются пики по полосам."),
         )
         self.shape = combo("Синус|Меандр|Треугольник|Пила ↑|Пила ↓")
         self.hz = num(1, 10000, 1000)
@@ -667,8 +712,13 @@ class Studio(QWidget):
         self.catch.setEnabled(self.ready or self.mode == "demo")
         self.chart.overlay = None
         self.chart.step = 0
-        for widget in (self.inputMode, self.train, self.inputInfo):
-            widget.setVisible(j == 0)
+        self.chart.title = {
+            0: "Исходный сигнал",
+            1: "Амплитудный спектр",
+            2: "Показания прибора",
+            6: "Сигнал",
+        }.get(j, "")
+        self.chart.secondary = ""
         self.inputInfo.clear()
         self.chart.setVisible(j in (0, 1, 2, 6))
 
@@ -676,30 +726,13 @@ class Studio(QWidget):
         if not self.falls:
             return
         z = np.array(self.falls)
-        pal = np.array(
-            [
-                [8, 17, 31],
-                [22, 42, 91],
-                [44, 92, 167],
-                [27, 204, 202],
-                [255, 210, 84],
-                [255, 72, 69],
-            ],
-            float,
-        )
-        rgb = np.stack(
-            [np.interp(z, [-90, -65, -45, -30, -15, 10], c) for c in pal.T], axis=-1
-        ).astype("u1")
         h, w = z.shape
-        img = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
-        self.water.setPixmap(
-            QPixmap.fromImage(img).scaled(
-                self.water.size(), Qt.IgnoreAspectRatio, Qt.FastTransformation
-            )
+        self.water.display(
+            z, *self.bins, self.heatPalette.currentText(), self.heatScale.currentText()
         )
         self.exportdata = (
             "Hz," + ",".join("frame_" + str(i) for i in range(h)),
-            (np.arange(w) * (self.bins[1] // 2 + 1) // w) * self.bins[0] / self.bins[1],
+            self.water.first,
             z.T,
         )
 
@@ -709,7 +742,7 @@ class Studio(QWidget):
         self.port.setEditable(True)
         self.port.setCurrentIndex(-1)
         self.port.lineEdit().setPlaceholderText("Порт USB")
-        self.port.setFixedWidth(102)
+        self.port.setFixedWidth(123)
 
     def reset(self):
         self.background = None
@@ -718,6 +751,7 @@ class Studio(QWidget):
         self.clear_analysis()
         self.frames = deque(maxlen=2000)
         self.points = deque(maxlen=100000)
+        self.trend_cache = None
         self.total = self.lost = self.bad = self.i = self.nbytes = 0
         self.series = None
         self.alarm = False
@@ -802,7 +836,7 @@ class Studio(QWidget):
         self.reset()
         self.mode = "demo"
         self.bridge.refresh()
-        self.status.setText("ДЕМО  •  1 кГц")
+        self.status.setText("ДЕМО")
 
     def send(self, action, **kw):
         if self.board.busy() and action not in ("get", "rx17") and not self.board.issuing:
@@ -914,6 +948,9 @@ class Studio(QWidget):
         if (unit, m["pos"]) != getattr(self, "series", None):
             self.alarm = False
             self.points.clear()
+            self.trend_cache = None
+            if self.tabs.currentIndex() == 2:
+                self.chart.reset()
             self.series = (unit, m["pos"])
             self.unit = unit
         if m["num"]:
@@ -921,6 +958,7 @@ class Studio(QWidget):
             if not self.points:
                 self.first = ts
             self.points.append((ts - self.first, y))
+            self.trend_cache = None
             if self.watch.isChecked():
                 lo, hi = self.low.value(), self.high.value()
                 alarm = y < lo or y > hi
@@ -943,7 +981,7 @@ class Studio(QWidget):
             self.desktop.receive(ts, m)
         if t == "hello" and self.ready:
             self.board.interrupt("Повторная инициализация USB")
-        if self.link and t in ("hello", "screen", "ctl", "state", "ack"):
+        if self.link and t in ("hello", "screen", "ctl", "state", "ack", "theme"):
             internal = t == "ack" and m.get("id") in self.panel.req
             self.panel.accept(m)
             self.bridge.observe(ts, m)
@@ -1075,18 +1113,11 @@ class Studio(QWidget):
         self.full.setEnabled(self.ready and not self.capture)
         self.rec.setEnabled(self.ready or self.mode == "demo")
         self.stack.setCurrentIndex([0, 0, 0, 1, 2, 3, 0, 4, 5, 6][j])
-        for w in [
-            *self.cards,
-            self.pause,
-            self.slider,
-            self.index,
-            self.zoomclear,
-            self.exportbutton,
-        ]:
+        for w in [*self.cards, self.exportbutton]:
             w.setVisible(j != 9)
-        self.remoteButton.setVisible(j in (0, 1, 2))
+        self.remoteButton.setVisible(self.ready and j in (0, 1, 2))
         for b in self.quick:
-            b.setVisible(j in (0, 1))
+            b.setVisible(self.ready and j in (0, 1))
             b.setEnabled(
                 self.panel.scope
                 and self.panel.support
@@ -1095,13 +1126,15 @@ class Studio(QWidget):
                 and not self.capture
                 and not self.sweep
             )
-        self.quicklabel.setVisible(j in (0, 1))
+        self.quicklabel.setVisible(self.ready and j in (0, 1))
         self.quicklabel.setText(self.panel.summary.text() if self.ready else "")
         if j == 9:
             self.panel.refresh()
         self.update_analysis(j)
-        self.slider.setEnabled(j in (0, 1, 7))
-        self.pause.setEnabled(j in (0, 1, 7))
+        for control in (self.slider, self.pause, self.index):
+            control.setVisible(j in (0, 1, 7))
+        self.bottom_space.setVisible(j not in (0, 1, 7))
+        self.zoomclear.setVisible(j in (0, 1, 2, 6))
         self.index.setText(
             f"{self.slider.value() + 1 if self.frames else 0} / {len(self.frames)}"
             if j in (0, 1, 7)
@@ -1131,9 +1164,21 @@ class Studio(QWidget):
                 f"{np.sqrt(np.mean(y * y)):.5g} В",
                 f"{y.mean():.5g} В",
             ]
-            foot = f"{stamp}    •    {m.get('src', '')}    •    {len(y)} точек    •    {fs:g} отсч./с    •    {m.get('coupling', '').upper()}"
+            src = {"demo": "Демо", "scope": "Осциллограф"}.get(m.get("src"), m.get("src", ""))
+            details = (
+                stamp,
+                src,
+                f"{len(y)} точек",
+                f"{fs:g} отсч./с",
+                m.get("coupling", "").upper(),
+            )
+            foot = "    •    ".join(filter(None, details))
             if j == 0:
-                x = np.arange(len(y)) * 1e6 / fs
+                scale = (len(y), fs)
+                if getattr(self, "x_scale", None) != scale:
+                    self.x_scale = scale
+                    self.x_data = np.arange(len(y)) * 1e6 / fs
+                x = self.x_data
                 if self.stable.isChecked():
                     self.chart.step = 1 / m["perVolt"]
                 if np.ptp(y) * m["perVolt"] < 1.01:
@@ -1146,6 +1191,7 @@ class Studio(QWidget):
                         and self.ref.get("coupling") == m.get("coupling")
                     ):
                         self.chart.overlay = volts(self.ref)
+                        self.chart.secondary = "Эталон"
                         info[3] = "СКО разности"
                         vals[3] = f"{np.sqrt(np.mean((y - self.chart.overlay) ** 2)):.5g} В"
                     else:
@@ -1162,7 +1208,7 @@ class Studio(QWidget):
                             inspect_input(m, self.background, mode == 2),
                         )
                     hint, filtered = self.analysisCache[3]
-                    label = "RAW"
+                    label = ""
                     if hint["pickup_possible"]:
                         color = "#72baa9"
                         label = f"Возможна наводка {hint['line_hz']} Гц • " + (
@@ -1170,23 +1216,34 @@ class Studio(QWidget):
                         )
                     if mode:
                         self.chart.overlay = filtered
-                        label += " • золото — " + (
-                            "без фона" if mode == 2 and hint["background_match"] else "сглаживание"
+                        self.chart.secondary = (
+                            "Вычтен фон"
+                            if mode == 2 and hint["background_match"]
+                            else "Сглаженная копия"
                         )
                     self.inputInfo.setText(label)
                 self.chart.data(x, y, "мкс", "В", color)
                 self.exportdata = ("time_us,voltage_V", x, y)
             else:
-                z = 20 * np.log10(np.maximum(a, 1e-6))
-                self.chart.data(f, z, "Гц", "дБ / 1 В", gold)
+                if self.fftScale.currentIndex():
+                    self.chart.data(f, a, "Гц", "В", gold)
+                else:
+                    z = 20 * np.log10(np.maximum(a, 1e-9))
+                    self.chart.data(f, z, "Гц", "дБ / 1 В", gold)
                 self.exportdata = ("Hz,peak_V", f, a)
                 info[1:] = ["Амплитуда пика", "Шаг FFT", "Окно"]
                 vals[1:] = [f"{a[k]:.5g} В", f"{f[1]:.5g} Гц", "Ханна"]
         elif j == 2 and self.points:
-            x, y = np.array(self.points).T
-            self.chart.data(x, y, "с", self.unit, mint)
+            if self.trend_cache is None:
+                x, y = np.array(self.points).T
+                self.trend_cache = (
+                    x,
+                    y,
+                    [f"{v:.6g} {self.unit}" for v in (y[-1], y.min(), y.max(), y.mean())],
+                )
+            x, y, vals = self.trend_cache
+            self.chart.data(x, y, "с", self.unit, BLUE)
             info = ["Последнее", "Минимум", "Максимум", "Среднее"]
-            vals = [f"{v:.6g} {self.unit}" for v in (y[-1], min(y), max(y), y.mean())]
             self.exportdata = ("time_s,value_" + self.unit, x, y)
             if self.watch.isChecked() and self.alarm:
                 info[0] = "ВНЕ ДОПУСКА"
@@ -1194,7 +1251,12 @@ class Studio(QWidget):
         elif j == 5 and self.falls:
             self.heat()
             info = ["Частоты", "Кадры", "Цветовая шкала", "Новые кадры"]
-            vals = [f"0 … {self.bins[0] / 2:g} Гц", len(self.falls), "−90 … +10 дБ", "Снизу"]
+            vals = [
+                f"0 … {self.water.last[-1]:.6g} Гц",
+                len(self.falls),
+                f"{self.water.low} … {self.water.high:+} дБ",
+                "Снизу",
+            ]
             foot = "По горизонтали • частота     По вертикали • последовательность кадров"
         elif j == 6:
             info = ["Выход", "Частота задания", "Точек АЧХ", "Последнее усиление"]
@@ -1207,7 +1269,8 @@ class Studio(QWidget):
             foot = "АЧХ • синус 50–10 000 Гц, опора — заданный размах. Центр OUT 1,55 В."
             if self.curve:
                 x, y = np.array(self.curve).T
-                self.chart.data(x, y, "Гц", "дБ", gold)
+                self.chart.title = "Амплитудно-частотная характеристика"
+                self.chart.data(x, y, "Гц", "дБ", LILAC)
                 self.exportdata = ("Hz,gain_dB", x, y)
             elif self.frames:
                 m = self.frames[-1][1]
@@ -1230,9 +1293,11 @@ class Studio(QWidget):
         else:
             foot = "В окне сохраняются последние 10 000 строк"
         for card, key, value in zip(self.cards, info, vals):
-            card.setText(
-                f'<span style="color:#9cb2ca">{key}</span><br><span style="font-size:17pt;font-weight:600">{value}</span>'
-            )
+            card.set_metric(key, value)
+        self.inputInfo.setVisible(j == 0 and bool(self.inputInfo.text()))
+        self.inputInfo.setToolTip(self.inputInfo.text())
+        self.quicklabel.setToolTip(self.quicklabel.text())
+        self.update_range()
         if self.driving:
             foot = "OUT • " + str(self.want) + " Гц • Esc выкл.    " + foot
         self.footer.setText(
@@ -1242,15 +1307,40 @@ class Studio(QWidget):
             + f"      |      Потери прибора  {self.lost}     •     Ошибки ПК  {self.bad + (self.link.bad if self.link else 0)}"
         )
 
-    def export(self):
-        j = self.tabs.currentIndex()
+        self.footer.setToolTip(self.footer.text())
+        if self.note.text() and self.note.text() != self.note.toolTip():
+            self.note.setToolTip(self.note.text())
+
+    def toggle_peaks(self, enabled):
+        self.chart.show_peaks = enabled
+        self.chart.update()
+
+    def freeze_cursor(self):
+        if self.tabs.currentIndex() in (0, 1) and self.frames:
+            self.pause.setChecked(True)
+
+    def update_range(self):
+        valid = self.tabs.currentIndex() in (0, 1, 2, 6) and self.chart.selection() is not None
+        for control in (self.range_csv, self.to_range):
+            control.setVisible(valid)
+
+    def export_range(self):
+        selection = self.chart.selection()
         data = self.exportdata
+        if data is None or selection is None or self.tabs.currentIndex() not in (0, 1, 2, 6):
+            return
+        self.export((data[0], data[1][selection], data[2][selection]))
+
+    def export(self, selected=None):
+        j = self.tabs.currentIndex()
+        data = selected if selected is not None else self.exportdata
         if j == 9:
             return
         graph = j in (0, 1, 2, 5, 6)
         if graph and data is None:
             return
-        path = QFileDialog.getSaveFileName(self, "Экспорт", "data.csv" if graph else "log.txt")[0]
+        name = "range-AB.csv" if selected is not None else "data.csv" if graph else "log.txt"
+        path = QFileDialog.getSaveFileName(self, "Экспорт", name)[0]
         if path:
             try:
                 if graph:

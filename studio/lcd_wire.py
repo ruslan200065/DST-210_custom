@@ -1,10 +1,11 @@
-"""Stop-and-wait LCD uploads. Only the serial thread touches the current transaction."""
+"""ACK-gated LCD uploads. Only the serial thread touches the current transaction."""
 
 import base64
 import json
 import queue
 import time
 import zlib
+from collections import deque
 
 
 def packets(seq, raw):
@@ -53,6 +54,29 @@ class Uploader:
         self.context = None
         self.base = self.pending = None
 
+        self.inflight = set()
+        self.window = 1
+        self.elapsed_ms = None
+        self.started = 0
+
+    def handshake(self, caps):
+        # A reboot loses both the LCD baseline and any partial transaction.
+        self.base = self.current = self.pending = self.context = self.waiting = None
+        self.inflight.clear()
+        self.window = 2 if "lcd30" in caps else 1
+        self.elapsed_ms = None
+        self.last = 0
+        try:
+            self.mail.get_nowait()
+        except queue.Empty:
+            pass
+
+    def _abort(self):
+        self.failed += 1
+        self.current = self.base = self.waiting = None
+        self.inflight.clear()
+        self.window = 1
+
     def offer(self, raw, app=9, token=0):
         try:
             self.mail.get_nowait()
@@ -62,49 +86,60 @@ class Uploader:
 
     def poll(self):
         now = time.monotonic()
-        if self.waiting is not None:
+        if self.inflight:
             if now < self.deadline:
                 return
-            self.failed += 1
-            self.waiting = self.current = self.base = None
+            self._abort()
         if not self.current:
             try:
                 raw, app, token = self.mail.get_nowait()
             except queue.Empty:
                 return
             if self.context != (app, token):
-                self.context = (app, token)
+                self.context = app, token
                 self.base = None
             self.color = raw is not None and len(raw) == 2304
             if self.color and raw == self.base and now - self.last < 1:
                 return
             self.seq = self.seq % 25000000 + 1
             self.pending = raw if self.color else None
-            self.current = (
+            self.current = deque(
                 tiles(self.seq, raw, self.base, app, token)
                 if self.color
                 else packets(self.seq, raw)
             )
             self.stop = raw is None
-        self.waiting, line = next(self.current)
+            self.started = now
+        # Two data commands are <=400 B in the 512 B device RX buffer.
+        # The commit is always separate, after every data ACK has arrived.
+        count = (
+            min(self.window, len(self.current) - 1) if self.color and len(self.current) > 1 else 1
+        )
+        batch = [self.current.popleft() for _ in range(count)]
+        self.inflight = {seq for seq, _ in batch}
+        self.waiting = batch[0][0]
         self.deadline = now + 0.65
-        return line
+        return b"".join(line for _, line in batch)
 
     def accept(self, m):
         if m.get("t") != "ack" or m.get("id", 0) >= 0:
             return False
-        if self.waiting == m["id"]:
-            p = -self.waiting % (64 if self.color else 32)
-            self.waiting = None
-            if not m.get("ok"):
-                self.failed += 1
-                self.current = self.base = None
-            elif self.color and p < 46:
+        key = m["id"]
+        if key not in self.inflight:
+            return True
+        if not m.get("ok"):
+            self._abort()
+            return True
+        self.inflight.remove(key)
+        self.waiting = next(iter(self.inflight), None)
+        if self.current:
+            if self.color:
                 self.tiles += 1
-            elif p >= 20:
-                self.base = self.pending
-                self.current = None
-                if not self.stop:
-                    self.completed += 1
-                    self.last = time.monotonic()
+        else:
+            self.base = self.pending
+            self.current = None
+            if not self.stop:
+                self.completed += 1
+                self.last = time.monotonic()
+                self.elapsed_ms = round((self.last - self.started) * 1000, 1)
         return True

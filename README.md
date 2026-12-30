@@ -6,12 +6,12 @@
 
 ### Custom firmware for the FNIRSI DST-210
 
-![RusXray 2.2 beta 2](https://img.shields.io/badge/firmware-2.2_beta_2-48e5c2?style=flat-square&labelColor=132234)
+![RusXray 3.0 beta 1](https://img.shields.io/badge/firmware-3.0_beta_1-48e5c2?style=flat-square&labelColor=132234)
 ![DST-210 1 MB](https://img.shields.io/badge/DST--210-1_MB-79baff?style=flat-square&labelColor=132234)
 ![FNIRSI V0.2.0](https://img.shields.io/badge/FNIRSI-V0.2.0-ffbc63?style=flat-square&labelColor=132234)
 ![Russian interface](https://img.shields.io/badge/UI-RU-48e5c2?style=flat-square&labelColor=132234)
 
-**[Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v2.2.0-beta.2)
+**[Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1.bin)** · **[Русский + · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1_RU_PLUS_V3.bin)** &nbsp; · &nbsp; [Install & restore](docs/GUIDE.md) &nbsp; · &nbsp; [Release & checksums](https://github.com/ruslan200065/DST-210_custom/releases/tag/v3.0.0-beta.1)
 
 </div>
 
@@ -21,7 +21,7 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 
 | 1/5 · Measurements | 25 · DC voltage and ripple |
 | :---: | :---: |
-| ![1/5 · Measurements](docs/images/measure.png) | ![25 · DC voltage and ripple](docs/images/power.png) |
+| ![1/5 · Measurements](docs/images/ui3-menu.png) | ![25 · DC voltage and ripple](docs/images/power.png) |
 
 *The 320 × 240 screens on this page come from the firmware display code running with simulated inputs. The English guide translates the Russian menu labels.*
 
@@ -30,16 +30,24 @@ Use the generator and scope together to check a filter, measure DC voltage and r
 
 ## Which BIN to download
 
-Both images contain the same RusXray 2.2 beta 2. Choose **one** file for a DST-210 with **1 MB** of flash. The difference appears when you boot FNIRSI V0.2.0 without holding RUN.
+Both images contain the same RusXray 3.0 beta 1. Choose **one** file for a DST-210 with **1 MB** of flash. The difference appears when you boot FNIRSI V0.2.0 without holding RUN.
 
 | Firmware | Factory menu |
 |---|---|
-| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2.bin) | Original languages and font bitmaps are unchanged. |
-| [Русский + · RU_PLUS_R2](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/DST210_V0.2.0_RusXray_2.2b2_RU_PLUS_R2.bin) | Select the first language entry for 97 Russian text replacements in place of Chinese. R2 aligns 109 shared Cyrillic glyphs across four font sizes. |
+| [Standard · BIN](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1.bin) | Original languages and font bitmaps are unchanged. |
+| [Русский + · RU_PLUS_V3](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/DST210_V0.2.0_RusXray_3.0b1_RU_PLUS_V3.bin) | Unified fonts, large digits and 97 Russian text entries in place of Chinese. |
 
 Your language selection stays unchanged. Embedded artwork is preserved. Cyrillic rendering and label widths still need verification on a physical display.
 
-The firmware now shares mode and key handling across screens. Studio 2.0.1 reuses FFT results for charts, the instrument display and MCP. Raw samples are preserved without an amplitude threshold. [Build and tests](docs/REFACTOR.md)
+**New in version 3**
+
+- Hold **OK** to bookmark a mode and **MODE** to open favorites. Six slots last until power-off. **AUTO** shows help for all 30 modes.
+- Choose Aurora, Daylight or Iris in **12 → Тема** and press OK to save. Modes 08–10 add power, divider and E24 LED resistor calculations.
+- **Studio 3** measures and exports the A–B interval. The screen designer offers 64 inks and four backgrounds. MCP now supports 26 tools.
+
+[Menu and controls](docs/UI3.md#english) · [Font comparison](docs/FONT3.md) · [Studio charts](docs/STUDIO3.md)
+
+![FNIRSI V0.2.0 · RU_PLUS_V3](docs/images/font3.png)
 
 ## Install and open the menu
 
@@ -53,7 +61,7 @@ The firmware now shares mode and key handling across screens. Studio 2.0.1 reuse
 
 ### PC-rendered LCD over USB
 
-**New in 2.2** · Select **ПК → экран → Авто** in Studio 2.0.1. The LCD follows the active measurement mode. Tap **OK** to flip pages when a button is visible. **MODE** restores local control. The meter also works standalone.
+**Automatic display** · Select **ПК → экран → Авто** in Studio 3.0. The LCD follows the active measurement mode. Tap **OK** to flip pages when a button is visible. **MODE** restores local control. The meter also works standalone.
 
 | Multimeter | Power |
 | :---: | :---: |
@@ -106,11 +114,11 @@ Select one of six waveforms from **1 Hz to 10 kHz**. Enable background output an
 
 ## Optional Windows companion
 
-**RusXray Studio 2.0.1** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
+**RusXray Studio 3.0** adds USB remote control, longer recordings, reference overlays and exports. It is optional for both installation and standalone operation.
 
 [Studio guide and screenshots](studio/README.md) · [USB](docs/USB.md)
 
-**[Studio 2.0.1 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v2.2.0-beta.2/RusXrayStudio201-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
+**[Studio 3.0 and MCP for Windows x64](https://github.com/ruslan200065/DST-210_custom/releases/download/v3.0.0-beta.1/RusXrayStudio30-MCP-win64.zip)** · [Connect an AI agent](docs/MCP.md)
 
 With operator permission an agent can select a mode, configure the scope, read the meter and compare a trace with the spectrum of the same capture.
 
@@ -118,7 +126,9 @@ With operator permission an agent can select a mode, configure the scope, read t
 
 **[LCD designer](docs/MCP.md#designer)** combines plots, readings and probe hints in a single layout. Build it manually or through MCP. The illustration uses fictional test points.
 
-![Studio LCD preview](docs/images/lcd-demo.png)
+![Studio 3 · A–B](docs/images/studio3-cursors.png)
+
+![Studio LCD preview](docs/images/designer3.png)
 
 ## Source and credits
 
